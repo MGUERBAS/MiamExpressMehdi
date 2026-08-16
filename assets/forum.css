@@ -320,3 +320,29 @@
       justify-content: space-around;
     }
   }
+
+  .forum-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  margin: 2rem 0 1rem;
+}
+.pagination-btn {
+  padding: 0.6rem 1.2rem;
+  border-radius: 0.8rem;
+  background: linear-gradient(135deg, #ff6b6b, #ff8c42);
+  color: #fff;
+  text-decoration: none;
+  font-weight: 600;
+  box-shadow: 0 4px 15px rgba(255,107,107,0.3);
+  transition: all 0.3s ease;
+}
+.pagination-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(255,107,107,0.4);
+}
+.pagination-info {
+  font-weight: 600;
+  color: #555;
+}

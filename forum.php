@@ -53,6 +53,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_topic']) && $c
   }
 }
 
+// Pagination
+$per_page = 15;
+$page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
+
+$total_topics_count = (int)$conn->query("SELECT COUNT(*) FROM forum_topics")->fetchColumn();
+$total_pages = max(1, (int)ceil($total_topics_count / $per_page));
+if ($page > $total_pages) $page = $total_pages;
+$offset = ($page - 1) * $per_page;
+
 // Récupération des sujets, ft=forum_topic
 $sql = "
 SELECT ft.*, u.nom_user, ft.auteur_supprime,
@@ -60,9 +69,13 @@ SELECT ft.*, u.nom_user, ft.auteur_supprime,
 FROM forum_topics ft
 LEFT JOIN users u ON ft.user_id = u.user_id
 ORDER BY ft.epingle DESC, ft.derniere_activite DESC
+LIMIT :limit OFFSET :offset
 ";
 
-$stmt = $conn->query($sql);
+$stmt = $conn->prepare($sql);
+$stmt->bindValue(':limit', $per_page, PDO::PARAM_INT);
+$stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+$stmt->execute();
 $topics = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Statistiques
@@ -219,6 +232,17 @@ $stats = $conn->query("
         <?php endforeach; ?>
       <?php endif; ?>
     </div>
+    <?php if ($total_pages > 1): ?>
+      <div class="forum-pagination">
+        <?php if ($page > 1): ?>
+          <a href="forum.php?page=<?= $page - 1 ?>" class="pagination-btn">‹ Précédent</a>
+        <?php endif; ?>
+        <span class="pagination-info">Page <?= $page ?> / <?= $total_pages ?></span>
+        <?php if ($page < $total_pages): ?>
+          <a href="forum.php?page=<?= $page + 1 ?>" class="pagination-btn">Suivant ›</a>
+        <?php endif; ?>
+      </div>
+      <?php endif; ?>
     <a href="home.php" class="back-link">← Retour à l'accueil</a>
   </main>
 
