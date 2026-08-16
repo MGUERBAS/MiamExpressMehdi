@@ -7,6 +7,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 require_once 'db/config.php';
 require_once __DIR__ . '/auth_helper.php';
+require_once __DIR__ . '/csrf_helper.php';
 
 /**
  * Échappe le HTML, convertit les URLs en liens cliquables et préserve les sauts de ligne.
@@ -329,6 +330,7 @@ require_once 'welcome_animation.php';
   <div class="surprise-section">
     <h3 style="font-size: large;">🎲 Plat aléatoire !</h3>
     <p>Laisse-nous choisir pour toi ! Définis ton budget.</p>
+    <?= fh_csrf_field() ?>
   
     <div class="surprise-form">
       <div class="budget-inputs">

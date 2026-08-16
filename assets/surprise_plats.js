@@ -4,7 +4,7 @@ async function getSurprise() {
   const budgetMin = parseFloat(document.getElementById('budget-min').value) || 0;
   const budgetMax = parseFloat(document.getElementById('budget-max').value) || 100;
   
-  console.log('Budget min:', budgetMin, 'Budget max:', budgetMax); // Debug pour la logs (et je parle pas de celle que j'ai entre les jambes)
+  console.log('Budget min:', budgetMin, 'Budget max:', budgetMax);
   
   if (budgetMin >= budgetMax) {
     showMessage('⚠️ Le budget minimum doit être inférieur au maximum', 'error');
@@ -24,20 +24,22 @@ async function getSurprise() {
     const formData = new FormData();
     formData.append('budget_min', budgetMin);
     formData.append('budget_max', budgetMax);
+    const csrfEl = document.querySelector('input[name="csrf_token"]');
+    if (csrfEl) formData.append('csrf_token', csrfEl.value);
     
-    console.log('Envoi de la requête...'); // Debug
+    console.log('Envoi de la requête...');
     
     const response = await fetch('surprise_me.php', {
       method: 'POST',
       body: formData
     });
     
-    console.log('Réponse reçue:', response.status); // Debug
+    console.log('Réponse reçue:', response.status);
     
     const data = await response.json();
-    console.log('Données:', data); // Debug
+    console.log('Données:', data);
     
-    if (data.error) { //pas utile car home.php est pas accesible si on est pas connecté
+    if (data.error) {
       if (data.error === 'not_logged') {
         showMessage('⚠️ Connecte-toi pour utiliser cette fonctionnalité', 'error');
       } else {
@@ -91,6 +93,14 @@ function displaySurpriseResults(plats, total) {
 async function addSurpriseToCart() {
   if (surprisePlats.length === 0) return;
   
+  const csrfEl = document.querySelector('input[name="csrf_token"]');
+  const csrfVal = csrfEl ? csrfEl.value : null;
+  
+  if (!csrfVal) {
+    showMessage('⚠️ Erreur de sécurité (jeton manquant), recharge la page.', 'error');
+    return;
+  }
+  
   let addedCount = 0;
   
   for (const plat of surprisePlats) {
@@ -98,6 +108,7 @@ async function addSurpriseToCart() {
       const formData = new FormData();
       formData.append('plat_id', plat.plat_id);
       formData.append('quantite', 1);
+      formData.append('csrf_token', csrfVal);
       
       const response = await fetch('panier.php', {
         method: 'POST',

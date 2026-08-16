@@ -20,8 +20,7 @@ if ($budget_min >= $budget_max) {
     exit;
 }
 
-// Si un token CSRF est présent, vérifier-le (compatibilité : si absent, on continue)
-if (isset($_POST['csrf_token']) && !fh_verify_csrf($_POST['csrf_token'])) {
+if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
     http_response_code(403);
     echo json_encode(['error' => 'forbidden', 'message' => 'Jeton CSRF invalide.']);
     exit;
