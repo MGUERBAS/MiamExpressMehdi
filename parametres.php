@@ -18,7 +18,7 @@ $stmt->execute([$uid]);
 $prefs = $stmt->fetch();
 
 if (!$prefs) {
-    $conn->prepare("INSERT IGNORE INTO user_preferences (user_id, notif_forum_actif, reduire_animations, profil_prive) VALUES (?, 1, 0, 0)")
+    $conn->prepare("INSERT IGNORE INTO user_preferences (user_id, notif_forum_actif, reduire_animations, profil_prive, zoom_affichage, style_sidebar) VALUES (?, 1, 0, 0, 100, 'classique')")
          ->execute([$uid]);
     $stmt->execute([$uid]);
     $prefs = $stmt->fetch();
@@ -40,13 +40,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sauvegarder_prefs']))
     $reduire_animations = isset($_POST['reduire_animations']) ? 1 : 0;
     $profil_prive       = isset($_POST['profil_prive'])       ? 1 : 0;
 
+    // Zoom : entier borné entre 80 et 150 (défensif, jamais confiance au client)
+    $zoom_affichage = isset($_POST['zoom_affichage']) ? (int)$_POST['zoom_affichage'] : 100;
+    if ($zoom_affichage < 80)  $zoom_affichage = 80;
+    if ($zoom_affichage > 150) $zoom_affichage = 150;
+
+    // Style sidebar : whitelist stricte (même principe que type_plat ailleurs sur le site)
+    $style_sidebar = in_array($_POST['style_sidebar'] ?? '', ['classique', 'grille'])
+        ? $_POST['style_sidebar'] : 'classique';
+
     $conn->prepare("
         UPDATE user_preferences
         SET notif_forum_actif  = ?,
             reduire_animations = ?,
-            profil_prive       = ?
+            profil_prive       = ?,
+            zoom_affichage     = ?,
+            style_sidebar      = ?
         WHERE user_id = ?
-    ")->execute([$notif_forum, $reduire_animations, $profil_prive, $uid]);
+    ")->execute([$notif_forum, $reduire_animations, $profil_prive, $zoom_affichage, $style_sidebar, $uid]);
 
     $_SESSION['pref_msg'] = '✅ Préférences sauvegardées !';
     header('Location: parametres.php');
@@ -64,6 +75,8 @@ $stmt_user = $conn->prepare("SELECT nom_user, type_compte FROM users WHERE user_
 $stmt_user->execute([$uid]);
 $user = $stmt_user->fetch();
 
+$zoom_actuel          = (int)($prefs['zoom_affichage'] ?? 100);
+$style_sidebar_actuel = ($prefs['style_sidebar'] ?? 'classique') === 'grille' ? 'grille' : 'classique';
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -170,6 +183,68 @@ $user = $stmt_user->fetch();
             </label>
         </div>
 
+        <!-- Section Zoom d'affichage -->
+        <div class="pref-section">
+            <h3>🔍 Zoom d'affichage</h3>
+            <p class="pref-description">
+                Ajuste la taille globale de l'affichage sur tout le site (texte, boutons, cartes...).
+            </p>
+
+            <div class="zoom-control">
+                <div class="zoom-header">
+                    <span class="toggle-titre">Niveau de zoom</span>
+                    <span class="zoom-valeur" id="zoom-valeur-affichee"><?= $zoom_actuel ?>%</span>
+                </div>
+                <input
+                    type="range"
+                    id="zoom_affichage"
+                    name="zoom_affichage"
+                    min="80"
+                    max="150"
+                    step="5"
+                    value="<?= (int)$zoom_actuel ?>"
+                    class="zoom-slider"
+                >
+                <div class="zoom-marks">
+                    <span>80%</span>
+                    <span style="margin-right: 206px;">100%</span>
+                    <span>150%</span>
+                </div>
+                <div class="zoom-quick-buttons">
+                    <button type="button" class="zoom-quick-btn" data-zoom="90">90%</button>
+                    <button type="button" class="zoom-quick-btn" data-zoom="100">100%</button>
+                    <button type="button" class="zoom-quick-btn" data-zoom="115">115%</button>
+                    <button type="button" class="zoom-quick-btn" data-zoom="130">130%</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section Style du menu -->
+        <div class="pref-section">
+            <h3>🧭 Style du menu</h3>
+            <p class="pref-description">
+                Choisis comment le menu latéral s'affiche quand tu cliques sur le bouton ☰.
+            </p>
+
+            <div class="sidebar-style-wrapper">
+                <input type="radio" name="style_sidebar" id="style_classique" value="classique"
+                       <?= $style_sidebar_actuel === 'classique' ? 'checked' : '' ?>>
+                <label for="style_classique" class="sidebar-style-card">
+                    <span class="sidebar-style-icon">📋</span>
+                    <span class="sidebar-style-label">Classique</span>
+                    <span class="sidebar-style-desc">Le menu latéral habituel, en liste déroulante.</span>
+                </label>
+
+                <input type="radio" name="style_sidebar" id="style_grille" value="grille"
+                       <?= $style_sidebar_actuel === 'grille' ? 'checked' : '' ?>>
+                <label for="style_grille" class="sidebar-style-card">
+                    <span class="sidebar-style-icon">🔲</span>
+                    <span class="sidebar-style-label">Grille d'icônes</span>
+                    <span class="sidebar-style-desc">Un panneau central avec des boutons icônes, façon console.</span>
+                </label>
+            </div>
+        </div>
+
         <button type="submit" class="btn-sauvegarder">💾 Sauvegarder les paramètres</button>
     </form>
 
@@ -177,8 +252,8 @@ $user = $stmt_user->fetch();
     <p><a href="<?= $user['type_compte'] === 'proprietaire' ? 'profile_proprio.php' : 'profile.php' ?>" class="back-link">← Profil</a></p>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+<script src="assets/three.min.js"></script>
+<script src="assets\vanta.waves.min.js"></script>
 <script>
 window.vantaEffect = VANTA.WAVES({
     el: "body",
@@ -195,6 +270,31 @@ window.vantaEffect = VANTA.WAVES({
     waveSpeed: 0.9,
     zoom: 0.9
 });
+
+// ── Slider de zoom : mise à jour live du libellé + boutons rapides ──
+(function () {
+    const slider   = document.getElementById('zoom_affichage');
+    const valeurEl = document.getElementById('zoom-valeur-affichee');
+    const quickBtns = document.querySelectorAll('.zoom-quick-btn');
+
+    if (!slider || !valeurEl) return;
+
+    function maj(valeur) {
+        valeurEl.textContent = valeur + '%';
+        quickBtns.forEach(b => b.classList.toggle('active', parseInt(b.dataset.zoom, 10) === parseInt(valeur, 10)));
+    }
+
+    slider.addEventListener('input', () => maj(slider.value));
+
+    quickBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            slider.value = btn.dataset.zoom;
+            maj(btn.dataset.zoom);
+        });
+    });
+
+    maj(slider.value);
+})();
 </script>
 
 <style>
@@ -331,6 +431,167 @@ window.vantaEffect = VANTA.WAVES({
 
 .toggle-checkbox:checked + .toggle-slider::before {
     transform: translateX(26px);
+}
+
+/* ── Zoom d'affichage ── */
+.zoom-control {
+    padding: 1rem 1.2rem;
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 1rem;
+    border: 1px solid rgba(124, 198, 230, 0.2);
+}
+
+.zoom-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.8rem;
+}
+
+.zoom-valeur {
+    font-weight: 700;
+    color: #5ab3d8;
+    background: rgba(124, 198, 230, 0.18);
+    padding: 0.25rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.95rem;
+}
+
+.zoom-slider {
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 8px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #7cc6e6, #5ab3d8);
+    outline: none;
+    cursor: pointer;
+    margin: 0.4rem 0;
+}
+
+.zoom-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    border: 3px solid #5ab3d8;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(124, 198, 230, 0.5);
+    transition: transform 0.15s ease;
+}
+
+.zoom-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+}
+
+.zoom-slider::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    border: 3px solid #5ab3d8;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(124, 198, 230, 0.5);
+}
+
+.zoom-marks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: #888;
+    margin-bottom: 0.9rem;
+}
+
+.zoom-quick-buttons {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.zoom-quick-btn {
+    padding: 0.4rem 0.9rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    font-family: 'HSR', sans-serif;
+    color: #5ab3d8;
+    background: rgba(124, 198, 230, 0.15);
+    border: 1px solid rgba(124, 198, 230, 0.3);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.zoom-quick-btn:hover {
+    background: rgba(124, 198, 230, 0.3);
+    transform: translateY(-1px);
+}
+
+.zoom-quick-btn.active {
+    background: linear-gradient(135deg, #7cc6e6, #5ab3d8);
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 4px 12px rgba(124, 198, 230, 0.4);
+}
+
+/* ── Style de menu (cartes radio) ── */
+.sidebar-style-wrapper {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+}
+
+.sidebar-style-wrapper input[type="radio"] {
+    display: none;
+}
+
+.sidebar-style-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 1.2rem 0.9rem;
+    border-radius: 1rem;
+    border: 2px solid rgba(124, 198, 230, 0.25);
+    background: rgba(255, 255, 255, 0.35);
+    cursor: pointer;
+    transition: all 0.25s ease;
+    text-align: center;
+    user-select: none;
+}
+
+.sidebar-style-card:hover {
+    border-color: rgba(124, 198, 230, 0.55);
+    background: rgba(255, 255, 255, 0.55);
+    transform: translateY(-2px);
+}
+
+.sidebar-style-wrapper input[type="radio"]:checked + .sidebar-style-card {
+    border-color: #7cc6e6;
+    background: rgba(124, 198, 230, 0.2);
+    box-shadow: 0 4px 16px rgba(124, 198, 230, 0.35);
+}
+
+.sidebar-style-icon {
+    font-size: 1.8rem;
+    line-height: 1;
+}
+
+.sidebar-style-label {
+    font-weight: 700;
+    color: #333;
+    font-size: 0.95rem;
+}
+
+.sidebar-style-desc {
+    font-size: 0.78rem;
+    color: #666;
+    line-height: 1.4;
+}
+
+@media (max-width: 500px) {
+    .sidebar-style-wrapper { grid-template-columns: 1fr; }
 }
 
 .btn-sauvegarder { 
