@@ -23,25 +23,47 @@ document.addEventListener('DOMContentLoaded', () => {
     const avisId = container.dataset.avisId || container.getAttribute('data-avis-id');
     if (!avisId) return console.warn('vote: missing avis id');
 
+    const csrfEl = document.querySelector('input[name="csrf_token"]');
+    const csrfValue = container.dataset.csrfToken || (csrfEl ? csrfEl.value : '');
+    const csrfToken = csrfValue ? `&csrf_token=${encodeURIComponent(csrfValue)}` : '';
+
     // Optionnel: feedback immédiat (disable while waiting)
     disableButtons(container, true);
 
     fetch('vote_comment.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `avis_id=${encodeURIComponent(avisId)}&type=${encodeURIComponent(type)}`
+      body: `avis_id=${encodeURIComponent(avisId)}&type=${encodeURIComponent(type)}${csrfToken}`
     })
-    .then(r => r.json())
+    .then(async r => {
+      const raw = await r.text();
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch (parseError) {
+        console.error('Vote response non JSON', { status: r.status, body: raw });
+        throw new Error(`Réponse serveur invalide (${r.status})`);
+      }
+      if (!r.ok) {
+        console.error('Vote HTTP error', { status: r.status, data });
+      }
+      return data;
+    })
     .then(data => {
       disableButtons(container, false);
       if (!data) return;
       if (data.error) {
+        if (data.error === 'forbidden') {
+          alert('Ta session a expiré. La page va être rechargée.');
+          window.location.reload();
+          return;
+        }
         if (data.error === 'not_logged') {
           // rediriger ou afficher message
           alert('Connecte-toi pour voter !');
         } else {
           console.error('Vote error', data);
-          alert('Erreur lors du vote (voir console).');
+          alert(data.message || 'Erreur lors du vote.');
         }
         return;
       }

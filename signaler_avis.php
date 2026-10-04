@@ -2,6 +2,7 @@
 // signaler_avis.php
 session_start();
 require_once 'db/config.php';
+require_once __DIR__ . '/csrf_helper.php';
 
 header('Content-Type: application/json');
 
@@ -14,6 +15,12 @@ if (!isset($_SESSION['user_id'])) {
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'error' => 'Méthode non autorisée']);
+    exit;
+}
+
+if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Jeton CSRF invalide.']);
     exit;
 }
 

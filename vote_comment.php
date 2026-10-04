@@ -2,6 +2,7 @@
 // vote_comment.php
 session_start();
 require_once 'db/config.php';
+require_once __DIR__ . '/csrf_helper.php';
 header('Content-Type: application/json; charset=utf-8');
 
 if (!isset($_POST['avis_id']) || !isset($_POST['type'])) {
@@ -15,6 +16,13 @@ if (!isset($_SESSION['user_id'])) {
     echo json_encode(['error' => 'not_logged']);
     exit;
 }
+
+if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
+    http_response_code(403);
+    echo json_encode(['error' => 'forbidden', 'message' => 'Jeton CSRF invalide.']);
+    exit;
+}
+
 $uid = (int)$_SESSION['user_id'];
 
 try {
@@ -75,5 +83,6 @@ try {
 } catch (Exception $e) {
     if ($conn->inTransaction()) $conn->rollBack();
     error_log("vote_comment error: " . $e->getMessage());
-    echo json_encode(['error' => 'server_error']);
+    http_response_code(500);
+    echo json_encode(['error' => 'server_error', 'message' => $e->getMessage()]);
 }
