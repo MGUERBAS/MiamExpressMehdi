@@ -7,7 +7,7 @@ if (!isset($_SESSION['user_id'])) { header('Location: login.php'); exit; }
 $uid = (int)$_SESSION['user_id'];
 $commande_id = (int)($_GET['commande_id'] ?? 0);
 
-if (!$commande_id) header('Location: home.php');
+if (!$commande_id) { header('Location: home.php'); exit; }
 
 $stmt = $conn->prepare("SELECT c.*, cp.code_reduction, cp.restaurant_id as coupon_restaurant_id FROM commandes c LEFT JOIN coupons cp ON c.coupon_id = cp.coupon_id WHERE c.commande_id = ? AND c.user_id = ?");
 $stmt->execute([$commande_id, $uid]);
@@ -582,8 +582,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 })();
 </script>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+<script src="assets/three.min.js"></script>
+<script src="assets\vanta.waves.min.js"></script>
 
 <script>
 window.vantaEffect = VANTA.WAVES({

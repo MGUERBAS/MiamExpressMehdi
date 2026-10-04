@@ -18,6 +18,7 @@ $is_ajax  = isset($_POST['ajax_edit_comment']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Vérification CSRF
+    $restaurant_id = (int)($_POST['restaurant_id'] ?? 0);
     if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
         if ($is_ajax) {
             header('Content-Type: application/json; charset=utf-8');

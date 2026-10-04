@@ -260,7 +260,7 @@ $couleur_vanta = $user['couleur_vanta'] ?? '#dba1b2';
                     <?php endfor; ?>
                   </div>
                 </div>
-                <p class="avis-commentaire"><?= htmlspecialchars($avis['commentaire']) ?></p>
+                <p class="avis-commentaire"><?= nl2br(htmlspecialchars($avis['commentaire'])) ?></p>
                 <span class="avis-date"><?= date('d/m/Y', strtotime($avis['date_avis'])) ?></span>
               </div>
             <?php endforeach; ?>
@@ -305,9 +305,9 @@ $couleur_vanta = $user['couleur_vanta'] ?? '#dba1b2';
     <?php endif; ?>
   </main>
 
-  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+  <script src="assets/three.min.js"></script>
   <?php if (!$reduire_animations): ?>
-  <script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+  <script src="assets\vanta.waves.min.js"></script>
   <script>
   window.vantaEffect = VANTA.WAVES({
     el: "body",
@@ -326,7 +326,7 @@ $couleur_vanta = $user['couleur_vanta'] ?? '#dba1b2';
   });
   </script>
   <?php else: ?>
-  <script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+  <script src="assets\vanta.waves.min.js"></script>
   <script>
   window.vantaEffect = VANTA.WAVES({
     el: "body",

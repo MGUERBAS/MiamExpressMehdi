@@ -4,6 +4,7 @@ session_start();
 $connected = isset($_SESSION['user_id']);
 if ($connected):
   header("Location: home.php");
+  exit;
 endif;
 ?>
 <!DOCTYPE html>
