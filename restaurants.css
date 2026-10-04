@@ -624,3 +624,163 @@ h1 {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+
+/* ── Pagination liste restaurants ── */
+.resto-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  margin: 2rem 0 1rem;
+  flex-wrap: wrap;
+}
+.pagination-btn {
+  padding: 0.6rem 1.2rem;
+  border-radius: 0.8rem;
+  background: linear-gradient(135deg, #ff6b6b, #ff8c42);
+  color: #fff;
+  text-decoration: none;
+  font-weight: 600;
+  box-shadow: 0 4px 15px rgba(255,107,107,0.3);
+  transition: all 0.3s ease;
+}
+.pagination-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(255,107,107,0.4);
+  background: linear-gradient(135deg, #ff8c42, #ff6b6b);
+}
+.pagination-info {
+  font-weight: 600;
+  color: #555;
+  font-family: 'HSR', sans-serif;
+}
+
+/* ══════════════════════════════════════════════
+   Skeleton loaders (état de chargement AJAX)
+   Remplace l'ancien fade à opacité 0.35 : affiche des
+   placeholders animés le temps que la requête AJAX réponde.
+   ══════════════════════════════════════════════ */
+.skeleton-group {
+  margin-bottom: 2rem;
+}
+
+.skeleton-owner-title {
+  width: 180px;
+  height: 1.5rem;
+  border-radius: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.skeleton-resto-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  justify-content: center;
+}
+
+.skeleton-card {
+  width: 280px;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.skeleton-line {
+  height: 0.9rem;
+  border-radius: 0.4rem;
+}
+
+.skeleton-line.skeleton-title { height: 1.25rem; width: 70%; }
+.skeleton-line.skeleton-short { width: 50%; }
+.skeleton-line.skeleton-btn   { height: 2.2rem; width: 45%; margin-top: 0.4rem; border-radius: 0.8rem; }
+
+.skeleton-owner-title,
+.skeleton-line {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.15) 25%,
+    rgba(255, 255, 255, 0.4) 50%,
+    rgba(255, 255, 255, 0.15) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes skeletonShimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ── Pagination restaurants : numéros de page circulaires ── */
+.resto-pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 2.5rem 0 0.5rem;
+  flex-wrap: wrap;
+  margin-top: -14px;
+}
+
+.resto-pager-arrow,
+.resto-pager-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(10px);
+  border: 2px solid rgba(255, 107, 107, 0.25);
+  color: #333;
+  font-family: 'HSR', sans-serif;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.25s ease;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+}
+
+.resto-pager-arrow {
+  font-size: 1.3rem;
+}
+
+.resto-pager-num:hover,
+.resto-pager-arrow:hover {
+  transform: translateY(-3px) scale(1.08);
+  background: rgba(255, 107, 107, 0.18);
+  border-color: #ff6b6b;
+  box-shadow: 0 6px 16px rgba(255, 107, 107, 0.25);
+}
+
+.resto-pager-num.active {
+  background: linear-gradient(135deg, #ff6b6b, #ff8c42);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 6px 18px rgba(255, 107, 107, 0.45);
+  transform: scale(1.08);
+}
+
+.resto-pager-arrow.disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.resto-pager-ellipsis {
+  color: #888;
+  font-weight: 700;
+  padding: 0 0.2rem;
+}
+
+.resto-pager-info {
+  text-align: center;
+  color: #666;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-top: 0.6rem;
+  font-family: 'HSR', sans-serif;
+}

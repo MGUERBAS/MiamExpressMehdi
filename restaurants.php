@@ -5,94 +5,261 @@ require_once 'db/config.php';
 $connected = isset($_SESSION['user_id']);
 $uid = $connected ? (int)$_SESSION['user_id'] : 0;
 
-// Récupère les restos triés par user_id + favoris
-if ($connected) {
-    $stmt = $conn->prepare("
-        SELECT r.*, 
-               AVG(a.note) as note_moyenne,
-               COUNT(DISTINCT a.avis_id) as nb_avis,
-               CASE WHEN f.favori_id IS NOT NULL THEN 1 ELSE 0 END as is_favorite
-        FROM restaurants r
-        LEFT JOIN avis a ON r.restaurant_id = a.restaurant_id
-        LEFT JOIN favoris f ON r.restaurant_id = f.restaurant_id AND f.user_id = ?
-        WHERE r.verified = 1 AND r.proprietaire_id = ?
-        GROUP BY r.restaurant_id
-        ORDER BY r.nom_restaurant
-    ");
-    $stmt->execute([$uid, $uid]);
-    $mes_restos = $stmt->fetchAll();
+// ── Pagination + filtres (owner_id, prix_min/prix_max) ──────────────────────
+$per_page = 12;
+$page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
+$filter_owner = isset($_GET['owner_id']) && $_GET['owner_id'] !== '' ? (int)$_GET['owner_id'] : null;
 
-    $stmt = $conn->prepare("
-        SELECT r.*, 
-               AVG(a.note) as note_moyenne,
-               COUNT(DISTINCT a.avis_id) as nb_avis,
-               CASE WHEN f.favori_id IS NOT NULL THEN 1 ELSE 0 END as is_favorite
-        FROM restaurants r
-        LEFT JOIN avis a ON r.restaurant_id = a.restaurant_id
-        LEFT JOIN favoris f ON r.restaurant_id = f.restaurant_id AND f.user_id = ?
-        WHERE r.verified = 1 AND r.proprietaire_id != ?
-        GROUP BY r.restaurant_id
-        ORDER BY r.nom_restaurant
-    ");
-    $stmt->execute([$uid, $uid]);
-    $autres_restos = $stmt->fetchAll();
-} else {
-    $stmt = $conn->query("
-        SELECT r.*, 
-               AVG(a.note) as note_moyenne,
-               COUNT(DISTINCT a.avis_id) as nb_avis,
-               0 as is_favorite
-        FROM restaurants r
-        LEFT JOIN avis a ON r.restaurant_id = a.restaurant_id
-        WHERE r.verified = 1
-        GROUP BY r.restaurant_id
-        ORDER BY r.nom_restaurant
-    ");
-    $mes_restos = [];
-    $autres_restos = $stmt->fetchAll();
+$filter_prix_min = null;
+$filter_prix_max = null;
+if (isset($_GET['prix_min']) && $_GET['prix_min'] !== '' && isset($_GET['prix_max']) && $_GET['prix_max'] !== '') {
+    $filter_prix_min = (float)$_GET['prix_min'];
+    $filter_prix_max = (float)$_GET['prix_max'];
 }
 
-// Récupère les restos triés par user_id AVEC is_favorite
-if ($connected) {
-    $stmt = $conn->prepare("
-      SELECT r.*, 
-              u.nom_user AS owner_name, 
-              u.user_id AS owner_id, 
-              r.nom_restaurant,
-              r.ouvert,
-              CASE WHEN f.favori_id IS NOT NULL THEN 1 ELSE 0 END as is_favorite,
-              (SELECT AVG(pl.prix) FROM plats pl WHERE pl.restaurant_id = r.restaurant_id) AS prix_moyen
-      FROM restaurants r
-      LEFT JOIN users u ON r.proprietaire_id = u.user_id
-      LEFT JOIN favoris f ON r.restaurant_id = f.restaurant_id AND f.user_id = ?
-      WHERE r.verified = 1
-      ORDER BY u.user_id, r.nom_restaurant
-    ");
-    $stmt->execute([$uid]);
-} else {
-    $stmt = $conn->query("
-      SELECT r.*, 
-              u.nom_user AS owner_name, 
-              u.user_id AS owner_id, 
-              r.nom_restaurant,
-              r.ouvert,
-              0 as is_favorite,
-              (SELECT AVG(pl.prix) FROM plats pl WHERE pl.restaurant_id = r.restaurant_id) AS prix_moyen
-      FROM restaurants r
-      LEFT JOIN users u ON r.proprietaire_id = u.user_id
-      WHERE r.verified = 1
-      ORDER BY u.user_id, r.nom_restaurant
-    ");
+$where = ["r.verified = 1"];
+$params = [];
+if ($filter_owner !== null) {
+    $where[] = "r.proprietaire_id = :owner_id";
+    $params[':owner_id'] = $filter_owner;
 }
+$whereSql = implode(' AND ', $where);
+
+$havingParts = [];
+if ($filter_prix_min !== null) {
+    $havingParts[] = "(prix_moyen IS NOT NULL AND prix_moyen >= :prix_min)";
+    $params[':prix_min'] = $filter_prix_min;
+}
+if ($filter_prix_max !== null) {
+    $havingParts[] = "(prix_moyen IS NOT NULL AND prix_moyen < :prix_max)";
+    $params[':prix_max'] = $filter_prix_max;
+}
+$havingSql = $havingParts ? ("HAVING " . implode(' AND ', $havingParts)) : "";
+
+$baseFrom = "
+  FROM restaurants r
+  LEFT JOIN users u ON r.proprietaire_id = u.user_id
+";
+
+// Compte total (pour la pagination), mêmes filtres, sans LIMIT
+$countSql = "
+  SELECT COUNT(*) FROM (
+    SELECT r.restaurant_id,
+           (SELECT AVG(pl.prix) FROM plats pl WHERE pl.restaurant_id = r.restaurant_id) AS prix_moyen
+    $baseFrom
+    WHERE $whereSql
+    $havingSql
+  ) AS sub
+";
+$stmtCount = $conn->prepare($countSql);
+$stmtCount->execute($params);
+$total_restos = (int)$stmtCount->fetchColumn();
+$total_pages = max(1, (int)ceil($total_restos / $per_page));
+if ($page > $total_pages) $page = $total_pages;
+$offset = ($page - 1) * $per_page;
+
+// Liste paginée (pour l'affichage des cards)
+$sql = "
+  SELECT r.*,
+         u.nom_user AS owner_name,
+         u.user_id AS owner_id,
+         r.ouvert,
+         " . ($connected ? "CASE WHEN f.favori_id IS NOT NULL THEN 1 ELSE 0 END" : "0") . " as is_favorite,
+         (SELECT AVG(pl.prix) FROM plats pl WHERE pl.restaurant_id = r.restaurant_id) AS prix_moyen
+  $baseFrom
+  " . ($connected ? "LEFT JOIN favoris f ON r.restaurant_id = f.restaurant_id AND f.user_id = :uid" : "") . "
+  WHERE $whereSql
+  $havingSql
+  ORDER BY u.nom_user, r.nom_restaurant
+  LIMIT :limit OFFSET :offset
+";
+$stmt = $conn->prepare($sql);
+if ($connected) $stmt->bindValue(':uid', $uid, PDO::PARAM_INT);
+foreach ($params as $k => $v) {
+    $stmt->bindValue($k, $v, is_int($v) ? PDO::PARAM_INT : PDO::PARAM_STR);
+}
+$stmt->bindValue(':limit', $per_page, PDO::PARAM_INT);
+$stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+$stmt->execute();
 $restaurants = $stmt->fetchAll();
 
-// organiser par propriétaire
+// organiser par propriétaire (uniquement les restos de la page courante)
 $grouped_restaurants = [];
 foreach ($restaurants as $r) {
     $owner_id = $r['owner_id'] ?? 0;
     $grouped_restaurants[$owner_id][] = $r;
 }
 
+// Liste complète (mêmes filtres, SANS pagination) pour les marqueurs de la carte
+$mapSql = "
+  SELECT r.nom_restaurant, r.adresse, r.categorie, r.latitude, r.longitude,
+         (SELECT AVG(pl.prix) FROM plats pl WHERE pl.restaurant_id = r.restaurant_id) AS prix_moyen
+  $baseFrom
+  WHERE $whereSql
+  $havingSql
+";
+$stmtMap = $conn->prepare($mapSql);
+$stmtMap->execute($params);
+$map_restaurants = $stmtMap->fetchAll(PDO::FETCH_ASSOC);
+
+// Liste complète des proprios (indépendante de la pagination/filtres actifs)
+$stmtOwners = $conn->query("
+    SELECT DISTINCT u.user_id, u.nom_user
+    FROM restaurants r
+    JOIN users u ON r.proprietaire_id = u.user_id
+    WHERE r.verified = 1
+    ORDER BY u.nom_user
+");
+$all_owners = $stmtOwners->fetchAll(PDO::FETCH_ASSOC);
+
+// Clé du range de prix actif (pour marquer l'option <select> sélectionnée)
+$current_prix_key = ($filter_prix_min !== null && $filter_prix_max !== null)
+    ? ((int)$filter_prix_min) . '-' . ((int)$filter_prix_max)
+    : 'all';
+
+/**
+ * Construit une URL vers restaurants.php en conservant les filtres GET actifs,
+ * avec possibilité de surcharger/retirer certains paramètres.
+ * Passer null en valeur retire le paramètre de l'URL.
+ */
+function fh_filter_url(array $overrides = []): string {
+    $params = $_GET;
+    unset($params['ajax']); // jamais propagé dans les liens générés
+    foreach ($overrides as $k => $v) {
+        if ($v === null) {
+            unset($params[$k]);
+        } else {
+            $params[$k] = $v;
+        }
+    }
+    foreach ($params as $k => $v) {
+        if ($v === '') unset($params[$k]);
+    }
+    $qs = http_build_query($params);
+    return 'restaurants.php' . ($qs !== '' ? '?' . $qs : '');
+}
+
+/**
+ * Calcule la liste des numéros de page à afficher, avec "…" pour les trous
+ * (ex: 1 … 4 5 [6] 7 8 … 24).
+ */
+function fh_pagination_range(int $page, int $total_pages, int $delta = 2): array {
+    $range = [];
+    for ($i = 1; $i <= $total_pages; $i++) {
+        if ($i === 1 || $i === $total_pages || ($i >= $page - $delta && $i <= $page + $delta)) {
+            $range[] = $i;
+        } elseif (end($range) !== '...') {
+            $range[] = '...';
+        }
+    }
+    return $range;
+}
+
+/**
+ * Affiche le contenu de la liste des restaurants (sections par proprio + pagination).
+ * Utilisée à la fois pour le rendu initial de la page ET pour la réponse AJAX,
+ * afin de ne jamais dupliquer la logique d'affichage.
+ */
+function fh_render_resto_list(array $grouped_restaurants, bool $connected, int $page, int $total_pages, int $total_restos): void {
+    if (empty($grouped_restaurants)) {
+        echo '<div class="filter-no-results visible">Aucun restaurant ne correspond à ces filtres.</div>';
+    }
+
+    foreach ($grouped_restaurants as $owner_id => $restos):
+        ?>
+        <div class="owner-section">
+          <div class="owner-title"><?= htmlspecialchars($restos[0]['owner_name'] ?? 'Indépendant') ?></div>
+          <div class="resto-list">
+            <?php foreach ($restos as $r):
+              $is_ferme = !($r['ouvert'] ?? 1);
+              $is_owner = $connected && (int)$_SESSION['user_id'] === (int)$r['owner_id'];
+              ?>
+              <div class="resto-card <?= $is_ferme ? 'resto-ferme' : '' ?>"
+                   id="resto-<?= (int)$r['restaurant_id'] ?>"
+                   data-prix-moyen="<?= $r['prix_moyen'] !== null ? htmlspecialchars(number_format((float)$r['prix_moyen'], 2, '.', '')) : '' ?>">
+                <?php if ($is_ferme): ?>
+                  <div class="overlay-controls">
+                    <span class="overlay-ferme-text">🚫 Fermé</span>
+                    <?php if ($is_owner): ?>
+                      <a class="btn btn-modifier-ferme" href="vendor_edit_restaurant.php?restaurant_id=<?= (int)$r['restaurant_id'] ?>">Modifier</a>
+                    <?php endif; ?>
+                  </div>
+                <?php endif; ?>
+
+                <div class="card-content <?= $is_ferme ? 'card-dimmed' : '' ?>">
+                  <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                    <h3><?= htmlspecialchars($r['nom_restaurant']) ?></h3>
+                      <?php if ($connected): ?>
+                        <button class="btn-favorite <?= $r['is_favorite'] ? 'active' : '' ?>"
+                          data-restaurant-id="<?= $r['restaurant_id'] ?>"
+                          title="<?= $r['is_favorite'] ? 'Retirer des favoris' : 'Ajouter aux favoris' ?>">
+                        <span class="favorite-icon"><?= $r['is_favorite'] ? '❤️' : '🤍' ?></span>
+                      </button>
+                    <?php endif; ?>
+                  </div>
+                  <p><?= htmlspecialchars($r['adresse']) ?></p>
+                  <p><strong><?= htmlspecialchars($r['categorie']) ?></strong></p>
+                  <p><?= htmlspecialchars(substr($r['description_resto'], 0, 80)) ?>...</p>
+                  <?php if (!$is_ferme): ?>
+                    <a class="btn" href="menu.php?restaurant_id=<?= (int)$r['restaurant_id'] ?>">Voir le menu</a>
+                    <?php if ($is_owner): ?>
+                      <a class="btn" href="vendor_edit_restaurant.php?restaurant_id=<?= (int)$r['restaurant_id'] ?>">Modifier</a>
+                    <?php endif; ?>
+                  <?php endif; ?>
+                </div>
+
+                <?php if ($is_ferme): ?>
+                  <div class="overlay-ferme"></div>
+                <?php endif; ?>
+              </div>
+            <?php endforeach; ?>
+          </div>
+        </div>
+        <?php
+    endforeach;
+
+    if ($total_pages > 1):
+        ?>
+        <nav class="resto-pager" aria-label="Pagination des restaurants">
+          <a href="<?= htmlspecialchars(fh_filter_url(['page' => max(1, $page - 1)])) ?>"
+             class="resto-pager-arrow <?= $page <= 1 ? 'disabled' : '' ?>"
+             aria-label="Page précédente" <?= $page <= 1 ? 'aria-disabled="true"' : '' ?>>‹</a>
+
+          <?php foreach (fh_pagination_range($page, $total_pages) as $item): ?>
+            <?php if ($item === '...'): ?>
+              <span class="resto-pager-ellipsis">…</span>
+            <?php else: ?>
+              <a href="<?= htmlspecialchars(fh_filter_url(['page' => $item])) ?>"
+                 class="resto-pager-num <?= $item === $page ? 'active' : '' ?>"><?= $item ?></a>
+            <?php endif; ?>
+          <?php endforeach; ?>
+
+          <a href="<?= htmlspecialchars(fh_filter_url(['page' => min($total_pages, $page + 1)])) ?>"
+             class="resto-pager-arrow <?= $page >= $total_pages ? 'disabled' : '' ?>"
+             aria-label="Page suivante" <?= $page >= $total_pages ? 'aria-disabled="true"' : '' ?>>›</a>
+        </nav>
+        <p class="resto-pager-info"><?= $total_restos ?> restaurant<?= $total_restos > 1 ? 's' : '' ?> trouvé<?= $total_restos > 1 ? 's' : '' ?></p>
+        <?php
+    endif;
+}
+
+// ── Endpoint AJAX : renvoie uniquement le HTML de la liste + les données pour la carte ──
+if (isset($_GET['ajax']) && $_GET['ajax'] === 'list') {
+    header('Content-Type: application/json; charset=utf-8');
+    ob_start();
+    fh_render_resto_list($grouped_restaurants, $connected, $page, $total_pages, $total_restos);
+    $html = ob_get_clean();
+
+    echo json_encode([
+        'success'         => true,
+        'html'            => $html,
+        'map_restaurants' => $map_restaurants,
+        'page'            => $page,
+        'total_pages'     => $total_pages,
+        'total'           => $total_restos,
+    ]);
+    exit;
+}
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -181,86 +348,96 @@ foreach ($restaurants as $r) {
     <!-- carte -->
     <div id="map" style="z-index:-100;"></div>
 
-    <?php foreach ($grouped_restaurants as $owner_id => $restos): ?>
-      <div class="owner-section">
-        <div class="owner-title"><?= htmlspecialchars($restos[0]['owner_name'] ?? 'Indépendant') ?></div>
-          <div class="resto-list">
+    <!-- ══════════════════════════════════════════════
+         Panneau de filtres (recherche AJAX / prix / proprio)
+         Recherche = AJAX (search_restaurants.php), inchangée.
+         Prix + Proprio = AJAX (recharge uniquement #resto-list-wrapper + la carte)
+         ══════════════════════════════════════════════ -->
+    <div class="filter-wrapper">
+      <h3 class="filter-title">Rechercher & filtrer</h3>
 
-          <?php foreach ($restos as $r): ?>
-            <?php $is_ferme = !($r['ouvert'] ?? 1); $is_owner = $connected && (int)$_SESSION['user_id'] === (int)$r['owner_id']; ?>
+      <div class="filter-search-box">
+        <input type="text" id="resto-search-input" class="filter-search-input"
+               placeholder="🔎 Restaurant, plat, catégorie..." autocomplete="off">
+      </div>
 
-            <div class="resto-card <?= $is_ferme ? 'resto-ferme' : '' ?>"
-                 id="resto-<?= (int)$r['restaurant_id'] ?>"
-                 data-prix-moyen="<?= $r['prix_moyen'] !== null ? htmlspecialchars(number_format((float)$r['prix_moyen'], 2, '.', '')) : '' ?>">
-              <?php if ($is_ferme): ?>
-                <div class="overlay-controls">
-                  <span class="overlay-ferme-text">🚫 Fermé</span>
-                  <?php if ($is_owner): ?>
-                    <a class="btn btn-modifier-ferme" href="vendor_edit_restaurant.php?restaurant_id=<?= (int)$r['restaurant_id'] ?>">Modifier</a>
-                  <?php endif; ?>
-                </div>
-              <?php endif; ?>
-              
-              <div class="card-content <?= $is_ferme ? 'card-dimmed' : '' ?>">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                  <h3><?= htmlspecialchars($r['nom_restaurant']) ?></h3>
-                    <?php if ($connected): ?>
-                      <button class="btn-favorite <?= $r['is_favorite'] ? 'active' : '' ?>" 
-                        data-restaurant-id="<?= $r['restaurant_id'] ?>"
-                        title="<?= $r['is_favorite'] ? 'Retirer des favoris' : 'Ajouter aux favoris' ?>">
-                      <span class="favorite-icon"><?= $r['is_favorite'] ? '❤️' : '🤍' ?></span>
-                    </button>
-                  <?php endif; ?>
-                </div>
-                <p><?= htmlspecialchars($r['adresse']) ?></p>
-                <p><strong><?= htmlspecialchars($r['categorie']) ?></strong></p>
-                <p><?= htmlspecialchars(substr($r['description_resto'],0,80)) ?>...</p>
-                <?php if (!$is_ferme): ?>
-                  <a class="btn" href="menu.php?restaurant_id=<?= (int)$r['restaurant_id'] ?>">Voir le menu</a>
-                  <?php if ($is_owner): ?>
-                    <a class="btn" href="vendor_edit_restaurant.php?restaurant_id=<?= (int)$r['restaurant_id'] ?>">Modifier</a>
-                  <?php endif; ?>
-                <?php endif; ?>
-              </div>
-              
-              <?php if ($is_ferme): ?>
-                <div class="overlay-ferme"></div>
-              <?php endif; ?>
-            </div>
-      <?php endforeach; ?>
+      <div class="filter-subtitle">💶 Prix moyen</div>
+      <select id="filter-prix" class="filter-select">
+        <option value="<?= htmlspecialchars(fh_filter_url(['prix_min' => null, 'prix_max' => null, 'page' => null])) ?>"
+          <?= $current_prix_key === 'all' ? 'selected' : '' ?>>Tous les prix</option>
+        <option value="<?= htmlspecialchars(fh_filter_url(['prix_min' => 0, 'prix_max' => 10, 'page' => null])) ?>"
+          <?= $current_prix_key === '0-10' ? 'selected' : '' ?>>Moins de 10 €</option>
+        <option value="<?= htmlspecialchars(fh_filter_url(['prix_min' => 10, 'prix_max' => 20, 'page' => null])) ?>"
+          <?= $current_prix_key === '10-20' ? 'selected' : '' ?>>10 € - 20 €</option>
+        <option value="<?= htmlspecialchars(fh_filter_url(['prix_min' => 20, 'prix_max' => 30, 'page' => null])) ?>"
+          <?= $current_prix_key === '20-30' ? 'selected' : '' ?>>20 € - 30 €</option>
+        <option value="<?= htmlspecialchars(fh_filter_url(['prix_min' => 30, 'prix_max' => 999999, 'page' => null])) ?>"
+          <?= $current_prix_key === '30-999999' ? 'selected' : '' ?>>30 € et plus</option>
+      </select>
+
+      <div class="filter-subtitle">🏪 Propriétaire</div>
+      <div class="filter-owner-scroll">
+        <div class="filter-owner-buttons">
+          <a href="<?= htmlspecialchars(fh_filter_url(['owner_id' => null, 'page' => null])) ?>"
+             class="filter-btn <?= $filter_owner === null ? 'active' : '' ?>">Tous</a>
+          <?php foreach ($all_owners as $owner): ?>
+            <a href="<?= htmlspecialchars(fh_filter_url(['owner_id' => $owner['user_id'], 'page' => null])) ?>"
+               class="filter-btn <?= $filter_owner === (int)$owner['user_id'] ? 'active' : '' ?>">
+              <?= htmlspecialchars($owner['nom_user']) ?>
+            </a>
+          <?php endforeach; ?>
+        </div>
       </div>
-      </div>
-    <?php endforeach; ?>
+    </div>
+
+    <div id="resto-list-wrapper">
+      <?php fh_render_resto_list($grouped_restaurants, $connected, $page, $total_pages, $total_restos); ?>
+    </div>
 
   <p><a class="back-link" href="<?= $connected ? 'home.php' : 'index.php' ?>">⬅ Retour</a></p>
 </main>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const restos = <?= json_encode($restaurants, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;
+    // Marqueurs de la carte : liste COMPLÈTE (filtres owner/prix appliqués, mais pas la pagination)
+    const initialRestos = <?= json_encode($map_restaurants, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;
     let center = [48.8566, 2.3522];
-    if (restos.length > 0 && restos[0].latitude && restos[0].longitude) {
-      center = [parseFloat(restos[0].latitude), parseFloat(restos[0].longitude)];
+    if (initialRestos.length > 0 && initialRestos[0].latitude && initialRestos[0].longitude) {
+      center = [parseFloat(initialRestos[0].latitude), parseFloat(initialRestos[0].longitude)];
     }
     const map = L.map('map').setView(center, 13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
 
-    restos.forEach(r => {
-      const lat = parseFloat(r.latitude);
-      const lng = parseFloat(r.longitude);
-      if (!isNaN(lat) && !isNaN(lng)) {
-        const marker = L.marker([lat, lng]).addTo(map);
-        const popup = `<strong>${escapeHtml(r.nom_restaurant)}</strong><br>${escapeHtml(r.adresse)}<br><em>${escapeHtml(r.categorie || '')}</em>`;
-        marker.bindPopup(popup);
-  }
-});
+    // Groupe de marqueurs dédié : permet de tout effacer/re-remplir facilement
+    // quand les filtres changent en AJAX, sans recréer la carte.
+    const restoMarkersLayer = L.layerGroup().addTo(map);
+
     function escapeHtml(str) {
       if (!str) return '';
       return String(str).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     }
+
+    function renderRestoMarkers(restos) {
+      restoMarkersLayer.clearLayers();
+      restos.forEach(r => {
+        const lat = parseFloat(r.latitude);
+        const lng = parseFloat(r.longitude);
+        if (!isNaN(lat) && !isNaN(lng)) {
+          const marker = L.marker([lat, lng]);
+          const popup = `<strong>${escapeHtml(r.nom_restaurant)}</strong><br>${escapeHtml(r.adresse)}<br><em>${escapeHtml(r.categorie || '')}</em>`;
+          marker.bindPopup(popup);
+          marker.addTo(restoMarkersLayer);
+        }
+      });
+    }
+
+    renderRestoMarkers(initialRestos);
+
+    // Exposée pour le script de pagination/filtres AJAX ci-dessous
+    window.__updateRestoMarkers = renderRestoMarkers;
 </script>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="assets/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.fog.min.js"></script>
 <script>
   window.vantaEffect = VANTA.FOG({
@@ -280,169 +457,24 @@ foreach ($restaurants as $r) {
   })
 </script>
 
+<!-- Recherche AJAX (restaurants / plats / catégories) — indépendante de la pagination/filtres prix/proprio -->
 <script>
 document.addEventListener("DOMContentLoaded", () => {
-  const sections = document.querySelectorAll(".owner-section");
+  const searchBox = document.querySelector(".filter-search-box");
+  const searchInput = document.getElementById("resto-search-input");
 
-  // ── Construction du panneau de filtres (toutes les classes CSS sont dans restaurants.css) ──
-  const filterWrapper = document.createElement("div");
-  filterWrapper.className = "filter-wrapper";
-
-  const title = document.createElement("h3");
-  title.textContent = "Rechercher & filtrer";
-  title.className = "filter-title";
-  filterWrapper.appendChild(title);
-
-  // Recherche texte (restaurants / plats / catégories)
-  const searchBox = document.createElement("div");
-  searchBox.className = "filter-search-box";
-  searchBox.innerHTML = `
-    <input type="text" id="resto-search-input" class="filter-search-input"
-           placeholder="🔎 Restaurant, plat, catégorie..." autocomplete="off">
-  `;
-  filterWrapper.appendChild(searchBox);
-
-  // Dropdown de résultats : élément indépendant, positionné en JS (évite tout souci
-  // d'empilement/débordement lié à son imbrication dans le panneau de filtres)
   const searchResults = document.createElement("div");
   searchResults.id = "resto-search-results";
   searchResults.className = "filter-search-results";
   document.body.appendChild(searchResults);
 
   function positionSearchResults() {
-    const inputEl = document.getElementById("resto-search-input");
-    if (!inputEl) return;
-    const rect = inputEl.getBoundingClientRect();
+    if (!searchInput) return;
+    const rect = searchInput.getBoundingClientRect();
     searchResults.style.top   = (rect.bottom + 4) + "px";
     searchResults.style.left  = rect.left + "px";
     searchResults.style.width = rect.width + "px";
   }
-
-  // Filtre prix moyen
-  const priceLabel = document.createElement("div");
-  priceLabel.className = "filter-subtitle";
-  priceLabel.textContent = "💶 Prix moyen";
-  filterWrapper.appendChild(priceLabel);
-
-  const priceSelect = document.createElement("select");
-  priceSelect.id = "filter-prix";
-  priceSelect.className = "filter-select";
-  priceSelect.innerHTML = `
-    <option value="all">Tous les prix</option>
-    <option value="0-10">Moins de 10 €</option>
-    <option value="10-20">10 € - 20 €</option>
-    <option value="20-30">20 € - 30 €</option>
-    <option value="30-999999">30 € et plus</option>
-  `;
-  filterWrapper.appendChild(priceSelect);
-
-  // Filtre par proprio
-  const ownerLabel = document.createElement("div");
-  ownerLabel.className = "filter-subtitle";
-  ownerLabel.textContent = "🏪 Propriétaire";
-  filterWrapper.appendChild(ownerLabel);
-
-  const ownerScroll = document.createElement("div");
-  ownerScroll.className = "filter-owner-scroll";
-
-  const ownerButtons = document.createElement("div");
-  ownerButtons.className = "filter-owner-buttons";
-
-  const allBtn = document.createElement("button");
-  allBtn.type = "button";
-  allBtn.textContent = "Tous";
-  allBtn.className = "filter-btn active";
-  ownerButtons.appendChild(allBtn);
-
-  sections.forEach(section => {
-    const owner = section.querySelector(".owner-title").textContent.trim();
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.textContent = owner;
-    btn.className = "filter-btn";
-    ownerButtons.appendChild(btn);
-  });
-
-  ownerScroll.appendChild(ownerButtons);
-  filterWrapper.appendChild(ownerScroll);
-  document.body.appendChild(filterWrapper);
-
-  // ── Message "aucun résultat" (affiché quand la combinaison des filtres ne donne rien) ──
-  const noResultsMsg = document.createElement("div");
-  noResultsMsg.className = "filter-no-results";
-  noResultsMsg.innerHTML = `Aucun restaurant ne correspond à ces filtres.`;
-  const mainContainer = document.querySelector("main.container");
-  if (mainContainer) {
-    mainContainer.appendChild(noResultsMsg);
-  } else {
-    document.body.appendChild(noResultsMsg);
-  }
-
-  // ── État courant des filtres ──
-  let activeOwner = "Tous";
-  let activePriceRange = null; // [min, max] ou null = pas de filtre
-
-  function applyFilters() {
-    let totalVisible = 0;
-
-    sections.forEach(section => {
-      const owner = section.querySelector(".owner-title").textContent.trim();
-      const ownerMatch = (activeOwner === "Tous" || owner === activeOwner);
-
-      if (!ownerMatch) {
-        section.classList.add("hidden");
-        setTimeout(() => (section.style.display = "none"), 450);
-        return;
-      }
-
-      // Le filtre prix s'applique carte par carte à l'intérieur d'une section visible
-      let visibleCount = 0;
-      section.querySelectorAll(".resto-card").forEach(card => {
-        const prix = parseFloat(card.dataset.prixMoyen);
-        let priceMatch = true;
-        if (activePriceRange) {
-          priceMatch = !isNaN(prix) && prix >= activePriceRange[0] && prix < activePriceRange[1];
-        }
-        card.style.display = priceMatch ? "" : "none";
-        if (priceMatch) visibleCount++;
-      });
-
-      totalVisible += visibleCount;
-
-      if (visibleCount === 0) {
-        section.classList.add("hidden");
-        setTimeout(() => (section.style.display = "none"), 450);
-      } else {
-        section.classList.remove("hidden");
-        section.style.display = "block";
-      }
-    });
-
-    noResultsMsg.classList.toggle("visible", totalVisible === 0);
-  }
-
-  ownerButtons.querySelectorAll(".filter-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      activeOwner = btn.textContent.trim();
-      ownerButtons.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      applyFilters();
-    });
-  });
-
-  priceSelect.addEventListener("change", () => {
-    if (priceSelect.value === "all") {
-      activePriceRange = null;
-    } else {
-      const [min, max] = priceSelect.value.split("-").map(Number);
-      activePriceRange = [min, max];
-    }
-    applyFilters();
-  });
-
-  // ── Recherche AJAX (restaurants / plats / catégories) ──
-  const searchInput = document.getElementById("resto-search-input");
-  let searchTimer = null;
 
   function escapeHtmlJs(str) {
     if (!str) return '';
@@ -467,7 +499,8 @@ document.addEventListener("DOMContentLoaded", () => {
     searchResults.classList.add("open");
   }
 
-  searchInput.addEventListener("input", () => {
+  let searchTimer = null;
+  searchInput?.addEventListener("input", () => {
     const q = searchInput.value.trim();
     clearTimeout(searchTimer);
 
@@ -490,12 +523,123 @@ document.addEventListener("DOMContentLoaded", () => {
 
   window.addEventListener("resize", positionSearchResults);
 
-  // Fermer les résultats si on clique ailleurs
   document.addEventListener("click", (e) => {
-    if (!searchBox.contains(e.target) && !searchResults.contains(e.target)) {
+    if (searchBox && !searchBox.contains(e.target) && !searchResults.contains(e.target)) {
       searchResults.classList.remove("open");
     }
   });
+});
+</script>
+
+<!-- Pagination + filtres prix/proprio en AJAX -->
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const listWrapper = document.getElementById('resto-list-wrapper');
+  const prixSelect = document.getElementById('filter-prix');
+  const ownerButtonsBox = document.querySelector('.filter-owner-buttons');
+
+  // ── Skeleton loaders : remplace l'ancien fade à opacité 0.35 ──
+  function buildSkeletonCard() {
+    return `
+      <div class="skeleton-card">
+        <div class="skeleton-line skeleton-title"></div>
+        <div class="skeleton-line skeleton-short"></div>
+        <div class="skeleton-line"></div>
+        <div class="skeleton-line skeleton-short"></div>
+        <div class="skeleton-line skeleton-btn"></div>
+      </div>
+    `;
+  }
+
+  function buildSkeletonHTML(groups = 2, cardsPerGroup = 3) {
+    let html = '';
+    for (let g = 0; g < groups; g++) {
+      html += '<div class="skeleton-group">';
+      html += '<div class="skeleton-owner-title"></div>';
+      html += '<div class="skeleton-resto-list">';
+      for (let c = 0; c < cardsPerGroup; c++) html += buildSkeletonCard();
+      html += '</div></div>';
+    }
+    return html;
+  }
+
+  function showSkeleton() {
+    if (!listWrapper) return;
+    // Verrouiller la hauteur actuelle AVANT de remplacer le contenu : le skeleton
+    // (2 groupes × 3 cartes fixes) est presque toujours plus court que la vraie
+    // liste. Sans ce verrou, la page s'effondre puis se redéploie d'un coup au
+    // retour des données → flash brutal vers le haut de page pendant le chargement.
+    listWrapper.style.minHeight = listWrapper.offsetHeight + 'px';
+    listWrapper.style.opacity = '1';
+    listWrapper.style.pointerEvents = 'none';
+    listWrapper.innerHTML = buildSkeletonHTML();
+  }
+
+  async function loadRestaurants(url, { pushState = true } = {}) {
+    if (!listWrapper) { location.href = url; return; }
+    const previousHTML = listWrapper.innerHTML;
+    showSkeleton();
+    try {
+      const sep = url.includes('?') ? '&' : '?';
+      const resp = await fetch(url + sep + 'ajax=list');
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      if (!data.success) throw new Error('Réponse invalide');
+
+      listWrapper.innerHTML = data.html;
+      listWrapper.style.pointerEvents = 'auto';
+      listWrapper.style.minHeight = '';
+      if (typeof window.__updateRestoMarkers === 'function') {
+        window.__updateRestoMarkers(data.map_restaurants || []);
+      }
+
+      if (pushState) {
+        history.pushState({ restoAjax: true }, '', url);
+      }
+
+      listWrapper.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      console.error('Erreur chargement restaurants (AJAX):', err);
+      // Fallback robuste : navigation classique si l'AJAX échoue
+      listWrapper.innerHTML = previousHTML;
+      listWrapper.style.pointerEvents = 'auto';
+      listWrapper.style.minHeight = '';
+      location.href = url;
+    }
+  }
+
+  // Clics sur les numéros de page / flèches (délégation : le contenu est
+  // régénéré à chaque réponse AJAX, donc les listeners directs seraient perdus)
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('.resto-pager-num, .resto-pager-arrow');
+    if (!link || link.classList.contains('disabled')) return;
+    e.preventDefault();
+    loadRestaurants(link.getAttribute('href'));
+  });
+
+  // Clics sur les boutons "Propriétaire" — état actif mis à jour immédiatement
+  // côté client (on sait déjà lequel a été cliqué, pas besoin d'attendre le serveur)
+  if (ownerButtonsBox) {
+    ownerButtonsBox.addEventListener('click', (e) => {
+      const link = e.target.closest('a.filter-btn');
+      if (!link) return;
+      e.preventDefault();
+      ownerButtonsBox.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      link.classList.add('active');
+      loadRestaurants(link.getAttribute('href'));
+    });
+  }
+
+  // Changement du filtre prix
+  if (prixSelect) {
+    prixSelect.addEventListener('change', () => {
+      if (prixSelect.value) loadRestaurants(prixSelect.value);
+    });
+  }
+
+  // Navigation arrière/avant du navigateur : l'URL a été tenue à jour à chaque
+  // étape AJAX, un simple rechargement suffit à resynchroniser l'affichage.
+  window.addEventListener('popstate', () => location.reload());
 });
 </script>
 
@@ -505,11 +649,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const hoverSound = new Audio('https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/00240 - WAV_240_GUESS_BANK_MEN.wav');
   const clickSound = new Audio('https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/00254 - WAV_254_GUESS_BANK_MEN.wav');
 
-  // fonction pour attacher le son de hover uniquement aux boutons de filtre
   function attachHoverSound(buttons) {
     buttons.forEach(btn => {
-      if (btn.classList.contains('filter-btn')) {
-        // souris passe par dessus
+      if (btn.classList.contains('filter-btn') || btn.classList.contains('resto-pager-num') || btn.classList.contains('resto-pager-arrow')) {
         btn.addEventListener('mouseenter', () => {
           hoverSound.currentTime = 0;
           hoverSound.volume = 0.6;
@@ -519,10 +661,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // fonction pour attacher le son de click uniquement aux boutons de filtre
   function attachClickSoundToFilters(buttons) {
     buttons.forEach(btn => {
-      if (btn.classList.contains('filter-btn')) {
+      if (btn.classList.contains('filter-btn') || btn.classList.contains('resto-pager-num') || btn.classList.contains('resto-pager-arrow')) {
         btn.addEventListener('click', () => {
           clickSound.currentTime = 0;
           clickSound.play().catch(() => {});
@@ -531,21 +672,21 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  //attache initialement les sons
-  const allButtons = document.querySelectorAll('button, .btn');
+  const selector = 'button, .btn, .filter-btn, .resto-pager-num, .resto-pager-arrow';
+  const allButtons = document.querySelectorAll(selector);
   attachHoverSound(allButtons);
   attachClickSoundToFilters(allButtons);
 
-  //surveille les nouveaux boutons ajoutés dynamiquement(bah oui frère)
+  //surveille les nouveaux boutons ajoutés dynamiquement (pagination régénérée en AJAX incluse)
   const observer = new MutationObserver(mutations => {
     mutations.forEach(mutation => {
       mutation.addedNodes.forEach(node => {
         if (node.nodeType === 1) {
-          if (node.matches('button, .btn')) {
+          if (node.matches(selector)) {
             attachHoverSound([node]);
             attachClickSoundToFilters([node]);
           } else if (node.querySelectorAll) {
-            const newBtns = node.querySelectorAll('button, .btn');
+            const newBtns = node.querySelectorAll(selector);
             if (newBtns.length > 0) {
               attachHoverSound(newBtns);
               attachClickSoundToFilters(newBtns);
@@ -640,51 +781,52 @@ window.addEventListener('pageshow', function(event) {
     }
 });
 </script>
-<!-- gestion des favoris -->
+<!-- gestion des favoris (délégation sur le body, car les cards sont régénérées en AJAX) -->
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('.btn-favorite').forEach(btn => {
-        btn.addEventListener('click', async (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            
-            const restaurantId = btn.dataset.restaurantId;
-            
-            try {
-                const csrfEl = document.querySelector('input[name="csrf_token"]');
-                const csrfVal = csrfEl ? encodeURIComponent(csrfEl.value) : '';
-                const bodyStr = `restaurant_id=${encodeURIComponent(restaurantId)}` + (csrfVal ? `&csrf_token=${csrfVal}` : '');
-                const response = await fetch('toggle_favori.php', {
-                  method: 'POST',
-                  headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-                  body: bodyStr
-                });
-                
-                const data = await response.json();
-                
-                if (data.success) {
-                    btn.classList.toggle('active');
-                    const icon = btn.querySelector('.favorite-icon');
-                    icon.textContent = data.is_favorite ? '❤️' : '🤍';
-                    btn.title = data.is_favorite ? 'Retirer des favoris' : 'Ajouter aux favoris';
-                    
-                    // Animation
-                    btn.style.transform = 'scale(1.3)';
-                    setTimeout(() => btn.style.transform = 'scale(1)', 200);
-                    
-                    // Message flash
-                    showMessage(
-                        data.is_favorite ? '❤️ Ajouté aux favoris !' : '💔 Retiré des favoris',
-                        'success'
-                    );
-                } else if (data.error === 'not_logged') {
-                    alert('Connecte-toi pour ajouter des favoris !');
-                }
-            } catch (err) {
-                console.error(err);
-                showMessage('❌ Erreur de connexion', 'error');
+    document.body.addEventListener('click', async (e) => {
+        const btn = e.target.closest('.btn-favorite');
+        if (!btn) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        const restaurantId = btn.dataset.restaurantId;
+
+        try {
+            const csrfEl = document.querySelector('input[name="csrf_token"]');
+            const csrfVal = csrfEl ? encodeURIComponent(csrfEl.value) : '';
+            const bodyStr = `restaurant_id=${encodeURIComponent(restaurantId)}` + (csrfVal ? `&csrf_token=${csrfVal}` : '');
+            const response = await fetch('toggle_favori.php', {
+              method: 'POST',
+              headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+              body: bodyStr
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                btn.classList.toggle('active');
+                const icon = btn.querySelector('.favorite-icon');
+                icon.textContent = data.is_favorite ? '❤️' : '🤍';
+                btn.title = data.is_favorite ? 'Retirer des favoris' : 'Ajouter aux favoris';
+
+                // Animation
+                btn.style.transform = 'scale(1.3)';
+                setTimeout(() => btn.style.transform = 'scale(1)', 200);
+
+                // Message flash
+                showMessage(
+                    data.is_favorite ? '❤️ Ajouté aux favoris !' : '💔 Retiré des favoris',
+                    'success'
+                );
+            } else if (data.error === 'not_logged') {
+                alert('Connecte-toi pour ajouter des favoris !');
             }
-        });
+        } catch (err) {
+            console.error(err);
+            showMessage('❌ Erreur de connexion', 'error');
+        }
     });
 });
 
