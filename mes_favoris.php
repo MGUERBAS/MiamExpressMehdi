@@ -111,8 +111,8 @@ $favoris = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <p><a href="<?= isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : 'home.php' ?>" class="back-link" style="margin-top: 0px;margin-bottom: -20px;">← Retour</a></p>
     </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+    <script src="assets/three.min.js"></script>
+    <script src="assets\vanta.waves.min.js"></script>
 
 <script>
     // Gestion des favoris

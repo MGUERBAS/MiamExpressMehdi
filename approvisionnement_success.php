@@ -240,8 +240,8 @@ $nouveau_solde = $user['solde'] ?? 0;
     }
     </style>
     </main>
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+<script src="assets/three.min.js"></script>
+<script src="assets\vanta.waves.min.js"></script>
 
 <script>
 VANTA.WAVES({

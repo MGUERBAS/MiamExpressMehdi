@@ -126,8 +126,8 @@ $connected = isset($_SESSION['user_id']);
 
   </main>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+<script src="assets/three.min.js"></script>
+<script src="assets\vanta.waves.min.js"></script>
 <script>
 window.vantaEffect = VANTA.WAVES({
   el: "body",
