@@ -120,6 +120,15 @@ span[id="profil"] {
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+    opacity: 1;
+    transition: opacity 0.15s ease;
+  }
+
+  /* État initial avant le scroll vers le bas (voir le script inline juste après
+     ce conteneur dans le HTML) : évite de laisser voir le haut de la conversation
+     avant que le scroll n'ait eu lieu, sans dépendre du timing de Vanta/Three.js. */
+  .messages-container.messages-loading {
+    opacity: 0;
   }
   
   .messages-container::-webkit-scrollbar {
@@ -832,4 +841,39 @@ img.bubble-img {
 .modal .close:hover,
 .modal .close:focus {
   color: #bbb;
+}
+
+/* ── Bulle skeleton — affichée pendant l'envoi d'un message (remplace
+   l'ancien silence total pendant l'attente de la réponse serveur) ── */
+.skeleton-bubble-wrapper {
+  animation: fadeIn 0.2s ease;
+}
+
+.skeleton-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 110px;
+  padding: 0.6rem 0.9rem;
+}
+
+.skeleton-msg-line {
+  height: 0.8rem;
+  border-radius: 0.4rem;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.35) 25%,
+    rgba(255, 255, 255, 0.7) 50%,
+    rgba(255, 255, 255, 0.35) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.3s ease-in-out infinite;
+}
+
+.skeleton-msg-line-1 { width: 130px; }
+.skeleton-msg-line-2 { width: 85px; }
+
+@keyframes skeletonShimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }

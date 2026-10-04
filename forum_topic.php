@@ -1,6 +1,65 @@
 <?php
 // forum_topic.php
 session_start();
+
+// ── Bots de prévisualisation (Discord, WhatsApp, etc.) : on les laisse
+// passer sans connexion, mais on ne leur sert qu'un aperçu minimal (OG tags),
+// jamais la page complète ni son contenu authentifié. ──
+$fh_ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
+$fh_is_crawler = (bool) preg_match('/facebookexternalhit|Discordbot|WhatsApp|Twitterbot|Slackbot|TelegramBot|LinkedInBot|SkypeUriPreview/i', $fh_ua);
+
+if (!isset($_SESSION['user_id'])) {
+    if (!$fh_is_crawler) {
+        header("Location: login.php");
+        exit;
+    }
+
+    // Aperçu minimal pour le bot : uniquement les meta OG, aucun contenu authentifié
+    require_once 'db/config.php';
+    $topic_id_preview = isset($_GET['topic_id']) ? (int) $_GET['topic_id'] : 0;
+    $stmt_preview = $conn->prepare("
+        SELECT ft.titre,
+               (SELECT contenu FROM forum_messages WHERE topic_id = ft.topic_id ORDER BY date_message ASC LIMIT 1) AS premier_message
+        FROM forum_topics ft
+        WHERE ft.topic_id = ?
+    ");
+    $stmt_preview->execute([$topic_id_preview]);
+    $preview = $stmt_preview->fetch(PDO::FETCH_ASSOC);
+
+    if (!$preview) {
+        http_response_code(404);
+        exit;
+    }
+
+    $og_titre = $preview['titre'];
+    $og_desc  = trim($preview['premier_message'] ?? '');
+    $og_desc  = $og_desc !== '' ? mb_substr($og_desc, 0, 200) : 'Rejoins la discussion sur le forum FoodHub.';
+    $og_proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $og_url   = $og_proto . '://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'];
+    $og_base_path = dirname($_SERVER['SCRIPT_NAME'] ?? '');
+    $og_base_path = ($og_base_path === '/' || $og_base_path === '\\') ? '' : rtrim($og_base_path, '/\\');
+    $og_image = $og_proto . '://' . $_SERVER['HTTP_HOST'] . $og_base_path . '/assets/ForumFHThumb.png';
+    ?>
+    <!DOCTYPE html>
+    <html lang="fr">
+    <head>
+        <meta charset="utf-8">
+        <title><?= htmlspecialchars($og_titre) ?> - Forum FoodHub</title>
+        <meta property="og:type" content="article">
+        <meta property="og:title" content="<?= htmlspecialchars($og_titre) ?> - Forum FoodHub">
+        <meta property="og:description" content="<?= htmlspecialchars($og_desc) ?>">
+        <meta property="og:image" content="<?= htmlspecialchars($og_image) ?>">
+        <meta property="og:url" content="<?= htmlspecialchars($og_url) ?>">
+        <meta name="twitter:card" content="summary_large_image">
+        <meta http-equiv="refresh" content="0; url=login.php">
+    </head>
+    <body></body>
+    </html>
+    <?php
+    exit;
+}
+
+
 if (!isset($_SESSION['user_id'])) {
   header("Location: login.php");
   exit;
@@ -9,6 +68,8 @@ require_once 'db/config.php';
 require_once __DIR__ . '/csrf_helper.php';
 require_once __DIR__ . '/auth_helper.php';
 require_once __DIR__ . '/upload_helper.php';
+require_once __DIR__ . '/rate_limit_helper.php';
+require_once __DIR__ . '/moderation_helper.php';
 
 // Dossier de stockage des images du forum (chemin disque + chemin web relatif)
 define('FH_FORUM_UPLOAD_DIR', __DIR__ . '/uploads/forum');
@@ -75,8 +136,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax']) && isset($_PO
     exit;
   }
 
+  // -- Anti-flood : max 7 messages par minute --
+  $rl = fh_check_rate_limit($conn, $uid, 'forum_message', 7, 60);
+  if (!$rl['allowed']) {
+    echo json_encode(['success' => false, 'error' => "⏳ Tu postes trop vite ! Réessaie dans " . fh_format_attente($rl['attendre']) . "."]);
+    exit;
+  }
+
   $topic_id = (int) ($_GET['topic_id'] ?? 0);
   $contenu = trim($_POST['contenu'] ?? '');
+
+  // -- Blocage de republication : ce message a-t-il deja ete supprime par un admin ? --
+  if ($contenu !== '' && fh_est_contenu_bloque($conn, $uid, 'forum_message', $contenu)) {
+    echo json_encode(['success' => false, 'error' => "⛔ Ce message a été précédemment supprimé par un administrateur pour non-respect des règles. Tu ne peux pas le republier pour le moment."]);
+    exit;
+  }
 
   // ── Traitement des images jointes (max 2, 5 Mo chacune) ──
   $uploadedImages = [];
@@ -258,10 +332,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax']) && isset($_PO
   }
   $mid = (int) ($_POST['message_id'] ?? 0);
   $is_admin_del = fh_is_admin($conn);
-  $stmt = $conn->prepare("SELECT user_id, topic_id FROM forum_messages WHERE message_id = ?");
+  $stmt = $conn->prepare("SELECT user_id, topic_id, contenu FROM forum_messages WHERE message_id = ?");
   $stmt->execute([$mid]);
   $row = $stmt->fetch(PDO::FETCH_ASSOC);
   if ($row && ($row['user_id'] == $uid_del || $is_admin_del)) {
+    if ($is_admin_del && (int)$row['user_id'] !== $uid_del) {
+        fh_bloquer_contenu($conn, (int)$row['user_id'], 'forum_message', $row['contenu'], 'Message supprimé par un administrateur');
+    }
     fh_delete_forum_message_images($conn, $mid);
     $conn->prepare("DELETE FROM forum_messages WHERE message_id = ?")->execute([$mid]);
     $conn->prepare("UPDATE forum_topics SET nb_reponses = GREATEST(0, nb_reponses - 1) WHERE topic_id = ?")->execute([$row['topic_id']]);
@@ -418,11 +495,14 @@ if (isset($_POST['delete_message']) && ($connected || $is_admin)) {
   } else {
     $message_id = (int) $_POST['message_id'];
 
-    $stmt = $conn->prepare("SELECT user_id FROM forum_messages WHERE message_id = ?");
+    $stmt = $conn->prepare("SELECT user_id, contenu FROM forum_messages WHERE message_id = ?");
     $stmt->execute([$message_id]);
     $msg = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($msg && ($msg['user_id'] == $uid || $is_admin)) {
+      if ($is_admin && (int)$msg['user_id'] !== $uid) {
+          fh_bloquer_contenu($conn, (int)$msg['user_id'], 'forum_message', $msg['contenu'], 'Message supprimé par un administrateur');
+      }
       fh_delete_forum_message_images($conn, $message_id);
       $conn->prepare("DELETE FROM forum_messages WHERE message_id = ?")->execute([$message_id]);
       $conn->prepare("UPDATE forum_topics SET nb_reponses = nb_reponses - 1 WHERE topic_id = ?")->execute([$topic_id]);
@@ -534,7 +614,7 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
 
     <!-- Messages avec formulaire d'envoi intégré -->
     <div class="forum-messages-section">
-      <div class="messages-container" id="messages-container">
+      <div class="messages-container messages-loading" id="messages-container">
         <?php
         // Calculer le dernier message_id pour le polling
         $last_msg_id = 0;
@@ -630,6 +710,20 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
         endforeach;
         ?>
       </div>
+      <script>
+        // Scroll immédiat vers le bas, exécuté dès que ce point du HTML est atteint
+        // par le parseur — pas besoin d'attendre DOMContentLoaded (donc pas besoin
+        // d'attendre les scripts Vanta/Three.js plus loin dans la page). Le conteneur
+        // reste invisible (voir .messages-loading) tant que ce scroll n'a pas eu lieu,
+        // pour ne jamais laisser voir le haut de la conversation avant le bon endroit.
+        (function () {
+          var mc = document.getElementById('messages-container');
+          if (mc) {
+            mc.scrollTop = mc.scrollHeight;
+            mc.classList.remove('messages-loading');
+          }
+        })();
+      </script>
 
       <?php if ($connected): ?>
         <?php if ($topic['verrouille'] && !$is_admin): ?>
@@ -673,8 +767,8 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
     <span class="close">&times;</span>
     <img class="modal-content" id="forumModalImage">
   </div>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+  <script src="assets/three.min.js"></script>
+  <script src="assets\vanta.waves.min.js"></script>
 
   <script>
     window.vantaEffect = VANTA.WAVES({
@@ -777,6 +871,11 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
           if (csrfEl) formData.append('csrf_token', csrfEl.value);
           selectedForumImages.forEach(file => formData.append('images[]', file));
 
+          // Bulle skeleton immédiate : plus d'attente silencieuse pendant la requête
+          const sendBtn = form.querySelector('.btn-send');
+          if (sendBtn) sendBtn.disabled = true;
+          const skeletonBubble = addSkeletonBubble();
+
           try {
             const response = await fetch(window.location.href, {
               method: 'POST',
@@ -821,6 +920,9 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
           } catch (err) {
             console.error('Fetch error:', err);
             alert('Erreur de connexion: ' + err.message);
+          } finally {
+            removeSkeletonBubble(skeletonBubble);
+            if (sendBtn) sendBtn.disabled = false;
           }
         });
       }
@@ -928,6 +1030,49 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
       const n = images ? images.length : 0;
       if (n > 0) return n > 1 ? `📷 ${n} images` : '📷 Image';
       return '';
+    }
+
+    // ── Bulle skeleton pendant l'envoi (remplace l'attente silencieuse) ──
+    function addSkeletonBubble() {
+      const container = document.getElementById('messages-container');
+      const lastGroup = container.querySelector('.message-group:last-child');
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'bubble-wrapper own skeleton-bubble-wrapper';
+      wrapper.innerHTML = `
+          <div class="bubble-with-actions">
+              <div class="message-bubble skeleton-bubble">
+                  <div class="skeleton-msg-line skeleton-msg-line-1"></div>
+                  <div class="skeleton-msg-line skeleton-msg-line-2"></div>
+              </div>
+          </div>`;
+
+      if (lastGroup && lastGroup.classList.contains('own')) {
+          lastGroup.querySelector('.group-messages').appendChild(wrapper);
+      } else {
+          const newGroup = document.createElement('div');
+          newGroup.className = 'message-group own';
+          newGroup.innerHTML = `
+              <div class="group-header">
+                  <span class="author-name">Toi</span>
+                  <span class="group-time">…</span>
+              </div>
+              <div class="group-messages"></div>`;
+          newGroup.querySelector('.group-messages').appendChild(wrapper);
+          container.appendChild(newGroup);
+      }
+
+      container.scrollTop = container.scrollHeight;
+      return wrapper;
+    }
+
+    function removeSkeletonBubble(bubble) {
+      if (!bubble) return;
+      const group = bubble.closest('.message-group');
+      bubble.remove();
+      if (group && !group.querySelector('.bubble-wrapper')) {
+          group.remove();
+      }
     }
 
     function addMessageToDOM(message) {
