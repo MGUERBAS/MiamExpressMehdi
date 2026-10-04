@@ -1,14 +1,18 @@
 <?php
 // menu.php
 session_start();
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 require_once 'db/config.php';
 require_once 'csrf_helper.php';
+require_once 'auth_helper.php';
+require_once 'musiques_menu_helper.php';
 
 if (!isset($_GET['restaurant_id'])) {
     abort_404('restaurant');
 }
 $restaurant_id = (int)$_GET['restaurant_id'];
-$uid = $_SESSION['user_id'] ?? 0;
+$uid = (int)($_SESSION['user_id'] ?? 0);
 
 // restaurant + owner
 $stmt = $conn->prepare("
@@ -23,6 +27,16 @@ $restaurant = $stmt->fetch();
 if (!$restaurant || !$restaurant['verified']) {
     abort_404('restaurant');
 }
+
+// instanciation d'autres var
+$musique_resto_url = fh_resoudre_musique_menu($restaurant['musique_menu'] ?? null);
+$musique_menu_defaut = 'https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/July 2014 Nintendo eShop Music.mp3';
+
+$couleur_vanta_resto = $restaurant['couleur_vanta'] ?? '#dba1b2';
+if (!preg_match('/^#[0-9a-fA-F]{6}$/', $couleur_vanta_resto)) {
+    $couleur_vanta_resto = '#dba1b2';
+}
+$couleur_vanta_resto_js = '0x' . substr($couleur_vanta_resto, 1);
 
 // plats avec type_plat
 $stmt = $conn->prepare("SELECT * FROM plats WHERE restaurant_id = ? ORDER BY nom_plat");
@@ -70,6 +84,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // AJAX : réponse propriétaire
     if (isset($_POST['ajax_reply'], $_POST['reply_comment_id'], $_POST['reply_text'])) {
+      if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
+    echo json_encode([
+        'success' => false,
+        'error' => 'Jeton CSRF invalide.'
+    ]); exit; }
         header('Content-Type: application/json; charset=utf-8');
         $rid_reply = (int)$_POST['reply_comment_id'];
         $reply_text = trim($_POST['reply_text']);
@@ -158,13 +177,35 @@ $type_labels = [
   <link rel="icon" type="image/x-icon" href="FoodHubLogo.ico">
   <meta charset="utf-8">
   <title><?= htmlspecialchars($restaurant['nom_restaurant']) ?> - Menu</title>
+    <?php
+    $og_desc = trim($restaurant['description_resto'] ?? '');
+    $og_desc = $og_desc !== '' ? mb_substr($og_desc, 0, 200) : 'Découvrez le menu de ' . $restaurant['nom_restaurant'] . ' sur FoodHub.';
+    $og_proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $og_url = $og_proto . '://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'];
+    $og_base_path = dirname($_SERVER['SCRIPT_NAME'] ?? '');
+    $og_base_path = ($og_base_path === '/' || $og_base_path === '\\') ? '' : rtrim($og_base_path, '/\\');
+    $og_image_path = __DIR__ . '/assets/MenuFHThumb.png';
+    $og_image_version = is_file($og_image_path) ? (string)filemtime($og_image_path) : '1';
+    $og_image = $og_proto . '://' . $_SERVER['HTTP_HOST'] . $og_base_path . '/assets/MenuFHThumb.png?v=' . $og_image_version;
+  ?>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="<?= htmlspecialchars($restaurant['nom_restaurant']) ?> - FoodHub">
+  <meta property="og:description" content="<?= htmlspecialchars($og_desc) ?>">
+  <meta property="og:image" content="<?= htmlspecialchars($og_image) ?>">
+  <meta property="og:image:secure_url" content="<?= htmlspecialchars($og_image) ?>">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1366">
+  <meta property="og:image:height" content="768">
+  <meta property="og:url" content="<?= htmlspecialchars($og_url) ?>">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="<?= htmlspecialchars($og_image) ?>">
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/recommandation.css">
   <?php include 'sidebar.php'; ?>
   <?php include 'slider_son.php'; ?>
 </head>
 <body>
-  <audio id="player" autoplay loop> <source src="https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/July 2014 Nintendo eShop Music.mp3" type="audio/mpeg"> </audio>
+  <audio id="player" autoplay loop> <source src="<?= htmlspecialchars($musique_resto_url ?: $musique_menu_defaut) ?>" type="audio/mpeg"> </audio>
  
   <style>
     #volume-slider {
@@ -384,7 +425,8 @@ $type_labels = [
     $userVote = $userVotes[$curAvisId] ?? null;
     ?>
 
-    <div class="vote-buttons" data-avis-id="<?= $curAvisId ?>">
+    <div class="vote-buttons" data-avis-id="<?= $curAvisId ?>"
+      data-csrf-token="<?= htmlspecialchars(fh_csrf_token(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
       <button class="like-btn <?= $userVote === 'like' ? 'active' : '' ?>" type="button" aria-label="Like">
         👍 <span class="count"><?= $likes ?></span>
       </button>
@@ -818,7 +860,7 @@ document.addEventListener('submit', async function(e) {
   }
 });
 
-// ── AJAX : réponse propriétaire ────────────────────────────────────────────
+// aJAX : réponse propriétaire 
 document.addEventListener('submit', async function(e) {
   if (!e.target.classList.contains('ajax-reply-form')) return;
   e.preventDefault();
@@ -1514,6 +1556,7 @@ ul {
 
 /* Modal détail plat */
 .plat-detail-overlay {
+  zoom: 1;
   display: none;
   position: fixed;
   inset: 0;
@@ -1532,6 +1575,7 @@ ul {
 
 .plat-detail-wrapper {
   display: flex;
+  zoom: 1;
   flex-direction: column;
   align-items: center;
   max-width: 95vw;
@@ -1539,6 +1583,7 @@ ul {
 }
 
 .plat-detail-box {
+  zoom: 1;
   display: flex;
   align-items: stretch;
   width: fit-content;
@@ -1577,6 +1622,7 @@ ul {
 }
 
 .plat-detail-img {
+  zoom: 1;;
   flex: 0 1 auto;
   max-width: min(60vw, 620px);
   max-height: calc(90vh - 2.2rem);
@@ -1587,6 +1633,7 @@ ul {
 }
 
 .plat-detail-img img {
+  zoom: 1;;
   display: block;
   max-width: min(60vw, 620px);
   max-height: calc(90vh - 2.2rem);
@@ -1596,6 +1643,7 @@ ul {
 }
 
 .plat-detail-info {
+  zoom: 1;;
   flex: 1 1 320px;
   min-width: 280px;
   max-width: 420px;
@@ -1606,6 +1654,7 @@ ul {
 }
 
 .plat-detail-head {
+  zoom: 1;;
   margin-bottom: 1rem;
   padding-bottom: 1rem;
   border-bottom: 2px solid rgba(255,107,107,0.2);
@@ -1623,6 +1672,7 @@ ul {
 }
 
 .plat-detail-prix {
+  zoom: 1;;
   display: inline-block;
   font-weight: 700;
   font-size: 1.1rem;
@@ -1633,6 +1683,7 @@ ul {
 }
 
 .plat-detail-desc {
+  zoom: 1;;
   color: #333;
   line-height: 1.6;
   white-space: pre-line;
@@ -1640,6 +1691,7 @@ ul {
 }
 
 .plat-detail-hint {
+  zoom: 1;;
   margin-top: 0.9rem;
   color: rgba(255,255,255,0.85);
   font-size: 0.8rem;
@@ -1733,8 +1785,8 @@ ul {
 }
 </style>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+<script src="assets/three.min.js"></script>
+<script src="assets\vanta.waves.min.js"></script>
 
 <script>
 window.vantaEffect = VANTA.WAVES({
@@ -1746,7 +1798,7 @@ window.vantaEffect = VANTA.WAVES({
   minWidth: 300.00,
   scale: 1.00,
   scaleMobile: 1.00,
-  color: 0xdba1b2,
+  color: <?= $couleur_vanta_resto_js ?>,
   shininess: 25,
   waveHeight: 25,
   waveSpeed: 0.9,

@@ -6,6 +6,7 @@ include 'vanta_freeze.php';
 require_once 'csrf_helper.php';
 require_once 'upload_helper.php';
 require_once 'detection_NSFW.php';
+require_once 'musiques_menu_helper.php';
 require 'auth_helper.php';
 if (!isset($_SESSION['user_id']) || ($_SESSION['type_compte'] ?? '') !== 'proprietaire') {
     header('Location: login.php');
@@ -86,6 +87,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_edit_plat_desc']
 // Validation CSRF pour toutes les requêtes POST (forms doivent inclure fh_csrf_field())
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
+    if (isset($_POST['ajax_unsaved_save'])) {
+      header('Content-Type: application/json; charset=utf-8');
+      echo json_encode(['success' => false, 'message' => 'Jeton CSRF invalide.']);
+      exit;
+    }
     $_SESSION['msg'] = 'Jeton CSRF invalide.';
     header('Location: vendor_edit_restaurant.php?restaurant_id=' . $rid);
     exit;
@@ -104,6 +110,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_restaurant']))
     $desc = trim($_POST['description_resto'] ?? '');
     $ouvert = isset($_POST['ouvert']) ? 1 : 0;
 
+    // Musique du menu : whitelist stricte (jamais confiance en une valeur venant du client)
+    $musique_menu = array_key_exists($_POST['musique_menu'] ?? '', fh_musiques_menu_disponibles())
+        ? $_POST['musique_menu'] : 'default';
+
+    // couleur du fond Vanta de la page du menu de resto en question : validation stricte du format hexadécimal
+    $couleur_vanta_resto = trim($_POST['couleur_vanta_resto'] ?? '#dba1b2');
+    if (!preg_match('/^#[0-9a-fA-F]{6}$/', $couleur_vanta_resto)) {
+        $couleur_vanta_resto = '#dba1b2';
+    }
+
     // re-vérification du contenu à chaque modif du resto (empêche de valider un nom propre puis de le remplacer par un nom sensible) (merci à etowaru pour avoir trouvé l'oubli)
     $plats_pour_check = [];
     foreach ($plats as $p_check) {
@@ -112,12 +128,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_restaurant']))
     $precheck = fh_verify_restaurant($nom, $desc, $adresse, $categorie, $plats_pour_check);
     $is_admin = fh_is_admin($conn);
 
-    // Score ≥ 20 = refus immédiat, sauf si admin
+    // si Score > ou = à 20 = refus immédiat, sauf si admin
     if (!$is_admin && $precheck['score'] >= 20) {
         $msg = "⛔ Modification refusée : le contenu ne respecte pas les règles de FoodHub. Vérifiez le nom, la description, les plats ou l'adresse.";
     } else {
-        $upd = $conn->prepare("UPDATE restaurants SET nom_restaurant=?, adresse=?, latitude=?, longitude=?, categorie=?, description_resto=?, ouvert=? WHERE restaurant_id=?");
-        $upd->execute([$nom, $adresse, $latitude, $longitude, $categorie, $desc, $ouvert, $rid]);
+        $upd = $conn->prepare("UPDATE restaurants SET nom_restaurant=?, adresse=?, latitude=?, longitude=?, categorie=?, description_resto=?, ouvert=?, musique_menu=?, couleur_vanta=? WHERE restaurant_id=?");
+        $upd->execute([$nom, $adresse, $latitude, $longitude, $categorie, $desc, $ouvert, $musique_menu, $couleur_vanta_resto, $rid]);
 
         if (!$is_admin && $precheck['score'] >= 10) {
             // si contenu limite on repasse le restaurant en attente de vérification admin
@@ -130,8 +146,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_restaurant']))
         }
     }
 
-    $check->execute([$rid, $owner_id]);
+        $check->execute([$rid, $owner_id]);
     $resto = $check->fetch();
+
+    if (isset($_POST['ajax_unsaved_save'])) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'success' => (strpos($msg, '⛔') === false),
+            'message' => $msg,
+        ]);
+        exit;
+    }
+
     // PRG: stocker le message en session puis rediriger pour éviter la re-soumission POST au reload
     $_SESSION['msg'] = $msg;
     header('Location: vendor_edit_restaurant.php?restaurant_id=' . $rid);
@@ -308,6 +334,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
   <meta charset="utf-8">
   <title>Modifier restaurant - <?= htmlspecialchars($resto['nom_restaurant']) ?></title>
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/unsaved_changes.css">
 </head>
 
 <body>
@@ -325,7 +352,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
 <?php if (!empty($msg)) echo "<div class='success'>".htmlspecialchars($msg)."</div>"; ?>
 
 <!-- FORMULAIRE RESTAURANT -->
-<form method="post" class="form">
+<form method="post" class="form" id="restaurant-form">
   <input type="hidden" name="restaurant_id" value="<?= (int)$resto['restaurant_id'] ?>">
   <input type="hidden" name="update_restaurant" value="1">
   <?= fh_csrf_field() ?>
@@ -358,7 +385,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
             </div>
         </label>
     </div>
-    <button class="btn" name="enregistrer" type="submit">Enregistrer les modifications</button>
+
+        </div>
+    <hr>
+
+    <!-- musique page menu -->
+    <div class="menu-music-wrapper">
+        <div class="menu-music-info">
+            <span class="menu-music-titre">🎵 Musique de la page menu</span>
+            <span class="menu-music-sous">Choisis la musique jouée automatiquement quand un client consulte ton menu</span>
+        </div>
+        <select name="musique_menu" id="musique_menu">
+            <?php foreach (fh_musiques_menu_disponibles() as $cle => $piste): ?>
+                <option value="<?= htmlspecialchars($cle) ?>" <?= ($resto['musique_menu'] ?? 'default') === $cle ? 'selected' : '' ?>>
+                    <?= htmlspecialchars($piste['label']) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+    </div>
+
+    <!-- couleur du fond vanta de la page menu -->
+    <div class="menu-couleur-wrapper">
+        <div class="menu-couleur-info">
+            <span class="menu-couleur-titre">🎨 Couleur du fond animé</span>
+            <span class="menu-couleur-sous">Personnalise la couleur des vagues affichées derrière le menu de ton restaurant</span>
+        </div>
+        <div class="menu-couleur-picker">
+            <input type="color" name="couleur_vanta_resto" id="couleur_vanta_resto" value="<?= htmlspecialchars($resto['couleur_vanta'] ?? '#dba1b2') ?>">
+            <span id="couleur-vanta-resto-preview"><?= htmlspecialchars($resto['couleur_vanta'] ?? '#dba1b2') ?></span>
+        </div>
+    </div>
+</form>
 </form>
 
 <hr>
@@ -402,8 +459,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
 <?php if($plats): ?>
     <?php foreach($plats as $p): ?>
     <div class="resto-card">
-        <strong><?= htmlspecialchars($p['nom_plat']) ?></strong> — <?= number_format($p['prix'],2) ?> €
+        <strong><?= htmlspecialchars($p['nom_plat']) ?></strong> — <?= number_format($p['prix'],2) ?> € <p style="margin-top: 0px; color: rgb(71, 71, 71);"><i><small>— Cliquez sur la description pour modifier ✏️</small></i></p>
         <p class="plat-desc-editable" data-plat-id="<?= (int)$p['plat_id'] ?>" data-original="<?= htmlspecialchars($p['description_plat']) ?>" title="Cliquez pour modifier"><?= nl2br(htmlspecialchars($p['description_plat'])) ?></p>
+
+        <!-- Modifier le type du plat -->
+        <form method="post" style="margin:8px 0; display:flex; gap:8px; align-items:center;">
+            <input type="hidden" name="restaurant_id" value="<?= (int)$resto['restaurant_id'] ?>">
+            <input type="hidden" name="plat_id" value="<?= (int)$p['plat_id'] ?>">
+            <input type="hidden" name="update_plat_type" value="1">
+          <?= fh_csrf_field() ?>
+            <label style="margin:0;">Type :</label>
+            <select name="new_type" onchange="this.form.submit()" style="background: transparent; backdrop-filter: blur(17px); width:auto; padding:6px;">
+                <option value="entree" <?= $p['type_plat'] === 'entree' ? 'selected' : '' ?>>🥗 Entrée</option>
+                <option value="plat" <?= $p['type_plat'] === 'plat' ? 'selected' : '' ?>>🍽️ Plat</option>
+                <option value="accompagnement" <?= $p['type_plat'] === 'accompagnement' ? 'selected' : '' ?>>🍚 Accompagnement</option>
+                <option value="boisson" <?= $p['type_plat'] === 'boisson' ? 'selected' : '' ?>>🥤 Boisson</option>
+                <option value="dessert" <?= $p['type_plat'] === 'dessert' ? 'selected' : '' ?>>🍰 Dessert</option>
+                <option value="sauce" <?= $p['type_plat'] === 'sauce' ? 'selected' : '' ?>>🧂 Sauce</option>
+            </select>
+        </form>
 
         <!-- Image actuelle du plat -->
         <?php if (!empty($p['image_path']) && file_exists($p['image_path'])): ?>
@@ -437,23 +511,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
             <button type="submit" name="update_plat_image" class="btn btn-img-update">
                 <?= (!empty($p['image_path']) && file_exists($p['image_path'])) ? '🔄 Remplacer' : '📷 Enregistrer' ?>
             </button>
-        </form>
-
-        <!-- Modifier le type du plat -->
-        <form method="post" style="margin:8px 0; display:flex; gap:8px; align-items:center;">
-            <input type="hidden" name="restaurant_id" value="<?= (int)$resto['restaurant_id'] ?>">
-            <input type="hidden" name="plat_id" value="<?= (int)$p['plat_id'] ?>">
-            <input type="hidden" name="update_plat_type" value="1">
-          <?= fh_csrf_field() ?>
-            <label style="margin:0;">Type :</label>
-            <select name="new_type" onchange="this.form.submit()" style="background: transparent; backdrop-filter: blur(17px); width:auto; padding:6px;">
-                <option value="entree" <?= $p['type_plat'] === 'entree' ? 'selected' : '' ?>>🥗 Entrée</option>
-                <option value="plat" <?= $p['type_plat'] === 'plat' ? 'selected' : '' ?>>🍽️ Plat</option>
-                <option value="accompagnement" <?= $p['type_plat'] === 'accompagnement' ? 'selected' : '' ?>>🍚 Accompagnement</option>
-                <option value="boisson" <?= $p['type_plat'] === 'boisson' ? 'selected' : '' ?>>🥤 Boisson</option>
-                <option value="dessert" <?= $p['type_plat'] === 'dessert' ? 'selected' : '' ?>>🍰 Dessert</option>
-                <option value="sauce" <?= $p['type_plat'] === 'sauce' ? 'selected' : '' ?>>🧂 Sauce</option>
-            </select>
         </form>
 
         <form method="post" style="margin-top:8px;" onsubmit="return confirm('Supprimer le plat « <?= addslashes(htmlspecialchars($p['nom_plat'])) ?> » ? Cette action est irréversible.');">
@@ -774,11 +831,12 @@ h2, h3 {
 .form-inline-img {
   margin: 0.5rem 0;
   padding: 0.8rem;
-  background: rgba(255,255,255,0.08);
+  background: rgba(92, 226, 121, 0.34);
   border-radius: 0.8rem;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  backdrop-filter: blur(12px);
 }
 
 .label-img-small {
@@ -965,6 +1023,9 @@ input[type="file"]::file-selector-button:hover {
     transform: scale(1.03);
 }
 
+input[type="file"] {
+  background: rgba(210, 247, 216, 0.5);
+}
 textarea::-webkit-scrollbar {
   width: 7px;
 }
@@ -997,7 +1058,7 @@ textarea::-webkit-scrollbar-thumb:hover {
   cursor: pointer;
   border-radius: 0.5rem;
   padding: 4px 6px;
-  margin: 5px -6px 0 -6px;
+  margin: 7px -6px 0 -6px;
   margin-top: 7px;
   transition: background 0.2s ease;
 }
@@ -1066,10 +1127,68 @@ a.title:hover {
   text-shadow: 4px 4px #222222a1;
   opacity: 1;
 }
+
+.menu-music-wrapper,
+.menu-couleur-wrapper {
+    width: 90%;
+    box-shadow: 0 4px 9px rgba(0,0,0,0.3);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1rem 1.2rem;
+    background: rgba(255,255,255,0.15);
+    border-radius: 1rem;
+    border: 1px solid rgba(255,255,255,0.2);
+    margin: 1rem auto;
+    margin-top: -1.4rem;
+    transition: all 0.3s ease;
+}
+
+.menu-couleur-wrapper {
+    margin-top: 0.5rem;
+    gap: 0rem;
+}
+.menu-music-wrapper:hover,
+.menu-couleur-wrapper:hover { background: rgba(255,255,255,0.25); }
+
+.menu-music-titre,
+.menu-couleur-titre { font-weight: 700; color: #222; font-size: 1rem; display: block; margin-bottom: 4px; }
+.menu-music-sous,
+.menu-couleur-sous { font-size: 0.82rem; color: #555; line-height: 1.4; }
+
+.menu-music-wrapper select {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: none;
+    background: rgba(255,255,255,0.5);
+    font-family: 'HSR', sans-serif;
+    color: #222;
+    cursor: pointer;
+}
+
+.menu-couleur-picker {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.menu-couleur-picker input[type="color"] {
+    width: 60px;
+    height: 36px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    padding: 0;
+}
+#couleur-vanta-resto-preview {
+    font-family: monospace;
+    font-weight: 700;
+    color: #222;
+}
 </style>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+<script src="assets/three.min.js"></script>
+<script src="assets\vanta.waves.min.js"></script>
 
 <script>
 window.vantaEffect = VANTA.WAVES({
@@ -1112,5 +1231,15 @@ window.vantaEffect = VANTA.WAVES({
 })();
 </script>
 <script src="address-autocomplete.js"></script>
+<script src="assets/unsaved_changes.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  initUnsavedChangesTracker({ form: '#restaurant-form' });
+});
+
+document.getElementById('couleur_vanta_resto')?.addEventListener('input', function(e) {
+  document.getElementById('couleur-vanta-resto-preview').textContent = e.target.value;
+});
+</script>
 </body>
 </html>
