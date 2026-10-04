@@ -3,9 +3,9 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: mysql-foodhub-sio.alwaysdata.net
--- Generation Time: Aug 06, 2026 at 02:23 AM
--- Server version: 11.4.12-MariaDB
--- PHP Version: 8.4.24
+-- Generation Time: Sep 27, 2026 at 01:43 PM
+-- Server version: 11.4.13-MariaDB
+-- PHP Version: 8.4.25
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -187,6 +187,22 @@ CREATE TABLE `commande_plats` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `contenu_bloque`
+--
+
+CREATE TABLE `contenu_bloque` (
+  `blocage_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `type_contenu` enum('restaurant','forum_message') NOT NULL,
+  `hash_contenu` varchar(64) NOT NULL,
+  `raison` varchar(255) DEFAULT NULL,
+  `date_blocage` datetime NOT NULL DEFAULT current_timestamp(),
+  `expire_at` datetime NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `coupons`
 --
 
@@ -301,6 +317,61 @@ CREATE TABLE `forum_topics` (
   `vues` int(11) DEFAULT 0,
   `auteur_supprime` tinyint(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `lore_sio_bloc_contenu`
+--
+
+CREATE TABLE `lore_sio_bloc_contenu` (
+  `bloc_id` int(11) NOT NULL,
+  `fiche_id` int(11) NOT NULL,
+  `type` enum('titre','sous_titre','paragraphe') NOT NULL DEFAULT 'paragraphe',
+  `contenu` text NOT NULL COMMENT 'Supporte la syntaxe Markdown',
+  `ordre_affichage` int(11) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `lore_sio_config`
+--
+
+CREATE TABLE `lore_sio_config` (
+  `id` int(11) NOT NULL DEFAULT 1,
+  `mot_de_passe_hash` varchar(255) DEFAULT NULL,
+  `date_modification` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `lore_sio_fiche`
+--
+
+CREATE TABLE `lore_sio_fiche` (
+  `fiche_id` int(11) NOT NULL,
+  `titre` varchar(255) NOT NULL,
+  `ligne_carrousel` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1, 2 ou 3 — ligne du carrousel d accueil',
+  `date_creation` datetime NOT NULL DEFAULT current_timestamp(),
+  `date_modification` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `lore_sio_image`
+--
+
+CREATE TABLE `lore_sio_image` (
+  `image_id` int(11) NOT NULL,
+  `fiche_id` int(11) NOT NULL,
+  `chemin_fichier` varchar(255) NOT NULL,
+  `description` text DEFAULT NULL,
+  `sources` text DEFAULT NULL,
+  `ordre_affichage` int(11) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
 
@@ -424,6 +495,19 @@ CREATE TABLE `profil_stats` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `rate_limits`
+--
+
+CREATE TABLE `rate_limits` (
+  `rl_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `action` varchar(50) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `restaurants`
 --
 
@@ -438,7 +522,9 @@ CREATE TABLE `restaurants` (
   `description_resto` text DEFAULT NULL,
   `verified` tinyint(1) NOT NULL DEFAULT 0,
   `ouvert` tinyint(1) NOT NULL DEFAULT 1,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `musique_menu` varchar(50) DEFAULT 'default' COMMENT 'Clé de la musique jouée sur menu.php (whitelist PHP)',
+  `couleur_vanta` varchar(7) DEFAULT '#dba1b2' COMMENT 'Couleur du fond Vanta Waves sur menu.php'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
@@ -508,7 +594,9 @@ CREATE TABLE `user_preferences` (
   `notif_forum_actif` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1 = recevoir les notifs forum en temps reel',
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `reduire_animations` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1 = désactiver Vanta animé',
-  `profil_prive` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1 = profil public masqué aux autres'
+  `profil_prive` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1 = profil public masqué aux autres',
+  `zoom_affichage` int(3) NOT NULL DEFAULT 100 COMMENT 'Niveau de zoom du site en % (80-150)',
+  `style_sidebar` enum('classique','grille') NOT NULL DEFAULT 'classique' COMMENT 'Style du menu (sidebar classique ou grille d''icônes)'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 --
@@ -590,6 +678,13 @@ ALTER TABLE `commande_plats`
   ADD KEY `plat_id` (`plat_id`);
 
 --
+-- Indexes for table `contenu_bloque`
+--
+ALTER TABLE `contenu_bloque`
+  ADD PRIMARY KEY (`blocage_id`),
+  ADD KEY `idx_user_type_hash` (`user_id`,`type_contenu`,`hash_contenu`);
+
+--
 -- Indexes for table `coupons`
 --
 ALTER TABLE `coupons`
@@ -650,6 +745,33 @@ ALTER TABLE `forum_topics`
   ADD KEY `idx_topic_date` (`derniere_activite`);
 
 --
+-- Indexes for table `lore_sio_bloc_contenu`
+--
+ALTER TABLE `lore_sio_bloc_contenu`
+  ADD PRIMARY KEY (`bloc_id`),
+  ADD KEY `idx_bloc_fiche` (`fiche_id`);
+
+--
+-- Indexes for table `lore_sio_config`
+--
+ALTER TABLE `lore_sio_config`
+  ADD PRIMARY KEY (`id`);
+
+--
+-- Indexes for table `lore_sio_fiche`
+--
+ALTER TABLE `lore_sio_fiche`
+  ADD PRIMARY KEY (`fiche_id`),
+  ADD KEY `idx_ligne` (`ligne_carrousel`);
+
+--
+-- Indexes for table `lore_sio_image`
+--
+ALTER TABLE `lore_sio_image`
+  ADD PRIMARY KEY (`image_id`),
+  ADD KEY `idx_image_fiche` (`fiche_id`);
+
+--
 -- Indexes for table `messages_admin`
 --
 ALTER TABLE `messages_admin`
@@ -708,6 +830,13 @@ ALTER TABLE `plats`
 ALTER TABLE `profil_stats`
   ADD PRIMARY KEY (`stat_id`),
   ADD UNIQUE KEY `user_id` (`user_id`);
+
+--
+-- Indexes for table `rate_limits`
+--
+ALTER TABLE `rate_limits`
+  ADD PRIMARY KEY (`rl_id`),
+  ADD KEY `idx_user_action_time` (`user_id`,`action`,`created_at`);
 
 --
 -- Indexes for table `restaurants`
@@ -804,6 +933,12 @@ ALTER TABLE `commandes`
   MODIFY `commande_id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT for table `contenu_bloque`
+--
+ALTER TABLE `contenu_bloque`
+  MODIFY `blocage_id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT for table `coupons`
 --
 ALTER TABLE `coupons`
@@ -846,6 +981,24 @@ ALTER TABLE `forum_topics`
   MODIFY `topic_id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT for table `lore_sio_bloc_contenu`
+--
+ALTER TABLE `lore_sio_bloc_contenu`
+  MODIFY `bloc_id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `lore_sio_fiche`
+--
+ALTER TABLE `lore_sio_fiche`
+  MODIFY `fiche_id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `lore_sio_image`
+--
+ALTER TABLE `lore_sio_image`
+  MODIFY `image_id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT for table `messages_admin`
 --
 ALTER TABLE `messages_admin`
@@ -886,6 +1039,12 @@ ALTER TABLE `plats`
 --
 ALTER TABLE `profil_stats`
   MODIFY `stat_id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `rate_limits`
+--
+ALTER TABLE `rate_limits`
+  MODIFY `rl_id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT for table `restaurants`
@@ -968,6 +1127,18 @@ ALTER TABLE `forum_notifs`
 --
 ALTER TABLE `forum_topics`
   ADD CONSTRAINT `forum_topics_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `lore_sio_bloc_contenu`
+--
+ALTER TABLE `lore_sio_bloc_contenu`
+  ADD CONSTRAINT `fk_bloc_fiche` FOREIGN KEY (`fiche_id`) REFERENCES `lore_sio_fiche` (`fiche_id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `lore_sio_image`
+--
+ALTER TABLE `lore_sio_image`
+  ADD CONSTRAINT `fk_image_fiche` FOREIGN KEY (`fiche_id`) REFERENCES `lore_sio_fiche` (`fiche_id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `notifications`
