@@ -1,6 +1,8 @@
 <?php
 require "db/config.php";
 session_start();
+require_once __DIR__ . '/auth_helper.php';
+require_once __DIR__ . '/moderation_helper.php';
 
 if (!isset($_SESSION["user_id"])) {
   header("Location: login.php");
@@ -9,8 +11,7 @@ if (!isset($_SESSION["user_id"])) {
 
 $user_id = (int) $_SESSION["user_id"];
 
-$is_owner = ($user_id === 1);
-$siteOwnerId = 1;
+$is_admin = fh_is_admin($conn);
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
@@ -22,7 +23,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     exit();
   }
 
-  if ($is_owner && isset($_POST["ignorer_signalement_id"])) {
+  if ($is_admin && isset($_POST["ignorer_signalement_id"])) {
     $sid = (int) $_POST["ignorer_signalement_id"];
     $conn->prepare("UPDATE messages_admin SET reponse_admin = 'ignoré', lu = 1 WHERE message_id = ? AND type_message = 'signalement'")
       ->execute([$sid]);
@@ -30,7 +31,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     exit();
   }
 
-  if ($is_owner && isset($_POST["verify_id"], $_POST["action"])) {
+  if ($is_admin && isset($_POST["verify_id"], $_POST["action"])) {
     $rid = (int) $_POST["verify_id"];
     $action = $_POST["action"];
     if ($action === "accept") {
@@ -39,8 +40,18 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       $stmtLog = $conn->prepare("INSERT INTO admin_actions (admin_id, target_user_id, target_type, target_id, action_type, raison) VALUES (?, ?, ?, ?, ?, ?)");
       $stmtLog->execute([(int)$_SESSION['user_id'], 0, 'restaurant', $rid, 'activer', 'Validation du restaurant']);
     } elseif ($action === "refuse") {
+      $stmtResto = $conn->prepare("SELECT proprietaire_id, nom_restaurant, description_resto FROM restaurants WHERE restaurant_id = ?");
+      $stmtResto->execute([$rid]);
+      $restoRefuse = $stmtResto->fetch(PDO::FETCH_ASSOC);
+
       $conn->prepare("DELETE FROM plats WHERE restaurant_id = ?")->execute([$rid]);
       $conn->prepare("DELETE FROM restaurants WHERE restaurant_id = ?")->execute([$rid]);
+
+      if ($restoRefuse) {
+          $contenu_resto = $restoRefuse['nom_restaurant'] . ' ' . $restoRefuse['description_resto'];
+          fh_bloquer_contenu($conn, (int)$restoRefuse['proprietaire_id'], 'restaurant', $contenu_resto, 'Restaurant refusé par un administrateur');
+      }
+
       $stmtLog = $conn->prepare("INSERT INTO admin_actions (admin_id, target_user_id, target_type, target_id, action_type, raison) VALUES (?, ?, ?, ?, ?, ?)");
       $stmtLog->execute([(int)$_SESSION['user_id'], 0, 'restaurant', $rid, 'supprimer', 'Refus de vérification / suppression de restaurant']);
     }
@@ -355,7 +366,7 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
         Retour à l'accueil</a></p>
   </main>
 
-  <?php if ($siteOwnerId === $_SESSION["user_id"]): ?>
+  <?php if ($is_admin): ?>
 
     <!-- Vérification des restaurants -->
     <main class="container">
@@ -459,8 +470,8 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
   <?php endif; ?>
 
-  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+  <script src="assets/three.min.js"></script>
+  <script src="assets\vanta.waves.min.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const vantaBg = document.createElement('div');

@@ -4,16 +4,16 @@ session_start();
 require_once "db/config.php";
 require_once "detection_NSFW.php";
 require_once "upload_helper.php";
+require_once 'musiques_menu_helper.php';
 require_once "csrf_helper.php";
 require_once "auth_helper.php";
+require_once "moderation_helper.php";
+
 if (!isset($_SESSION["user_id"]) || ($_SESSION["type_compte"] ?? "") !== "proprietaire") { 
     header("Location: login.php"); exit; 
 }
 $owner_id = (int)$_SESSION["user_id"];
 $msg = "";
-
-// ID du propriétaire du site (super-admin) qui recevra la notif de vérification
-$siteOwnerId = 1;
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
   if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
@@ -42,8 +42,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $precheck = fh_verify_restaurant($nom, $desc, $adresse, $categorie, $plats_pour_check);
         $is_admin = fh_is_admin($conn);
 
-        // Score ≥ 20 = refus immédiat, sauf si admin
-        if (!$is_admin && $precheck['score'] >= 20) {
+        // Contenu identique a un restaurant refuse recemment par un admin = refus immediat
+        if (!$is_admin && fh_est_contenu_bloque($conn, $owner_id, 'restaurant', $nom . ' ' . $desc)) {
+            $msg = "⛔ Ce restaurant (ou un contenu très similaire) a été refusé récemment par un administrateur. Tu ne peux pas le resoumettre pour le moment.";
+        } elseif (!$is_admin && $precheck['score'] >= 20) {
             $msg = "⛔ Votre restaurant n'a pas pu être soumis : le contenu ne respecte pas les règles de FoodHub. Veuillez vérifier le nom, la description et les noms de plats.";
         } else {
 
@@ -516,8 +518,8 @@ textarea::-webkit-scrollbar-thumb:hover {
 }
 </style>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+<script src="assets/three.min.js"></script>
+<script src="assets\vanta.waves.min.js"></script>
 
 <script>
 window.vantaEffect = VANTA.WAVES({
