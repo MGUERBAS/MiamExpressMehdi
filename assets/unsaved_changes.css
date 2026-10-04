@@ -1,0 +1,124 @@
+/* assets/unsaved_changes.css */
+.unsaved-changes-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translate(-50%, 140%);
+    opacity: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 1.6rem;
+    background: transparent;
+    backdrop-filter: blur(15px);
+    background-color: rgba(230, 230, 230, 0.256);
+    color: #0e0e0e;
+    padding: 0.85rem 1.1rem 0.85rem 1.5rem;
+    border-radius: 1.1rem;
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.35);
+    z-index: 100000;
+    font-family: 'HSR', sans-serif;
+    transition: transform 0.35s cubic-bezier(.16,1,.3,1), opacity 0.35s ease;
+    max-width: 92vw;
+}
+
+.unsaved-changes-bar.visible {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.unsaved-changes-text {
+    font-weight: 700;
+    font-size: 0.92rem;
+    white-space: nowrap;
+}
+
+.unsaved-changes-actions {
+    display: flex;
+    gap: 0.6rem;
+    flex-shrink: 0;
+}
+
+.unsaved-btn {
+    border: none;
+    border-radius: 0.7rem;
+    padding: 0.55rem 1.1rem;
+    font-family: 'HSR', sans-serif;
+    font-weight: 700;
+    font-size: 0.86rem;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.unsaved-btn-reset {
+    background: rgba(255, 255, 255, 0.12);
+    color: #2f2f2f;
+}
+.unsaved-btn-reset:hover {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+.unsaved-btn-save {
+    background: linear-gradient(135deg, #ff6b6b, #ff8c42);
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(255, 107, 107, 0.4);
+}
+.unsaved-btn-save:hover {
+    background: linear-gradient(135deg, #ff6b6b, #ff8c42);
+    transform: translateY(-3px);
+    box-shadow: 0 6px 18px rgba(255, 107, 107, 0.5);
+}
+
+.unsaved-btn-save::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.25);
+  transition: all 0.4s ease;
+  border-radius: 0.7rem;
+}
+
+.unsaved-btn-save:hover::after {
+    left: 0;
+}
+@media (max-width: 600px) {
+    .unsaved-changes-bar {
+        flex-direction: column;
+        gap: 0.7rem;
+        padding: 1rem;
+        text-align: center;
+        bottom: 12px;
+    }
+}
+
+/* ── Toast de confirmation AJAX (sauvegarde sans rechargement) ── */
+.unsaved-save-toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translate(-50%, -12px);
+    background: rgba(255, 255, 255, 0.699);
+    backdrop-filter: blur(12px);
+    color: #333;
+    padding: 14px 28px;
+    border-radius: 14px;
+    font-family: 'HSR', sans-serif;
+    font-weight: 600;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    z-index: 100001;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.unsaved-save-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+.unsaved-save-toast.success { border-left: 4px solid #4CAF50; }
+.unsaved-save-toast.error   { border-left: 4px solid #ff4d4d; }
