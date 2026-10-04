@@ -16,7 +16,7 @@ $uid      = (int)$_SESSION['user_id'];
 $topic_id = (int)($_POST['topic_id'] ?? 0);
 
 // Vérification CSRF optionnelle
-if (isset($_POST['csrf_token']) && !fh_verify_csrf($_POST['csrf_token'])) {
+if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
     echo json_encode(['succes' => false, 'erreur' => 'CSRF invalide']);
     exit;
 }

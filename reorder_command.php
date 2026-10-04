@@ -2,14 +2,21 @@
 // reorder_command.php - Repasser une commande
 session_start();
 require_once 'db/config.php';
+require_once __DIR__ . '/csrf_helper.php';
 
-if (!isset($_SESSION['user_id']) || !isset($_GET['commande_id'])) {
+if (!isset($_SESSION['user_id']) || $_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($_POST['commande_id'])) {
+    header('Location: suivi_commande.php');
+    exit;
+}
+
+if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
+    $_SESSION['error'] = 'Jeton CSRF invalide.';
     header('Location: suivi_commande.php');
     exit;
 }
 
 $uid = (int)$_SESSION['user_id'];
-$commande_id = (int)$_GET['commande_id'];
+$commande_id = (int)$_POST['commande_id'];
 
 // Vérifier que la commande appartient bien à l'utilisateur
 $stmt = $conn->prepare("SELECT * FROM commandes WHERE commande_id = ? AND user_id = ?");

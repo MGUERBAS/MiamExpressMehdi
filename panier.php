@@ -12,6 +12,19 @@ $user_id = (int)$_SESSION['user_id'];
 $message = '';
 $error = '';
 
+if (isset($_SESSION['success'])) {
+  $message = $_SESSION['success'];
+  unset($_SESSION['success']);
+}
+if (isset($_SESSION['error'])) {
+  $error = $_SESSION['error'];
+  unset($_SESSION['error']);
+}
+if (isset($_SESSION['checkout_error'])) {
+  $error = $_SESSION['checkout_error'];
+  unset($_SESSION['checkout_error']);
+}
+
 // Initialisation des variables
 $coupon_applied = null;
 $discount_amount = 0;
@@ -801,8 +814,8 @@ function showMessage(text, type = "success") {
   }, 3000);
 }
 </script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+<script src="assets/three.min.js"></script>
+<script src="assets\vanta.waves.min.js"></script>
 
 <script>
 //fixer hauteur du body à la hauteur de la fenêtre

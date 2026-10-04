@@ -8,8 +8,8 @@ if (!isset($_SESSION['user_id']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// Vérification CSRF optionnelle
-if (isset($_POST['csrf_token']) && !fh_verify_csrf($_POST['csrf_token'])) {
+// Vérification CSRF obligatoire pour cette mutation.
+if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
     http_response_code(403);
     echo 'CSRF invalid';
     exit;

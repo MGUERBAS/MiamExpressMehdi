@@ -340,9 +340,13 @@ else {
         </div>
       </div id="boutons">
         <div id="boutons" style="display: flex; gap: 1rem; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 1rem;">
-          <a href="reorder_command.php?commande_id=<?= $cmd['commande_id'] ?>" class="btn btn-fin">
-          🔄 Commander à nouveau
-          </a>
+          <form method="post" action="reorder_command.php" style="display: inline;">
+            <?= fh_csrf_field() ?>
+            <input type="hidden" name="commande_id" value="<?= (int)$cmd['commande_id'] ?>">
+            <button type="submit" class="btn btn-fin">
+              🔄 Commander à nouveau
+            </button>
+          </form>
         
           <a href="export_invoice.php?commande_id=<?= $cmd['commande_id'] ?>&format=pdf" class="btn btn-fin" target="_blank">
           📄 Télécharger la facture (PDF)
@@ -358,8 +362,12 @@ else {
       color: white;
       padding: 0.7rem 1.5rem;
       border-radius: 10px;
+      border: none;
       text-decoration: none;
       font-weight: 600;
+      font-family: 'HSR', sans-serif;
+      font-size: 1rem;
+      cursor: pointer;
       transition: all 0.3s ease;
       display: inline-block;
       }
@@ -471,8 +479,8 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+<script src="assets/three.min.js"></script>
+<script src="assets\vanta.waves.min.js"></script>
 
 <script>
 //fixer hauteur du body à la hauteur de la fenêtre

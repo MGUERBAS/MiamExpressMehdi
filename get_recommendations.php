@@ -12,7 +12,7 @@ if (!isset($_SESSION['user_id']) || !isset($_POST['plat_id'])) {
 }
 
 // Vérification CSRF optionnelle
-if (isset($_POST['csrf_token']) && !fh_verify_csrf($_POST['csrf_token'])) {
+if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
     echo json_encode(['error' => 'Invalid CSRF']);
     exit;
 }

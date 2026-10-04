@@ -212,6 +212,7 @@ require_once 'welcome_animation.php';
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/surprise.css">
   <link rel="stylesheet" href="assets/barre_annonces.css">
+  <link rel="manifest" href="assets/manifest.json">
   
   <?php include 'sidebar.php'; ?>
   <?php include "slider_son.php"; ?>
@@ -431,9 +432,13 @@ require_once 'welcome_animation.php';
               Détails
             </a>
             <?php if ($cmd['statut'] === 'livree'): ?>
-              <a href="/reorder_command.php?commande_id=<?= $cmd['commande_id'] ?>" class="btn btn-commande">
+              <form method="post" action="/reorder_command.php" style="display: inline;">
+                <?= fh_csrf_field() ?>
+                <input type="hidden" name="commande_id" value="<?= (int)$cmd['commande_id'] ?>">
+                <button type="submit" class="btn btn-commande">
                 Recommander
-              </a>
+                </button>
+              </form>
             <?php endif; ?>
           </div>
           </div>
@@ -1672,6 +1677,7 @@ document.addEventListener('DOMContentLoaded', () => {
 }
 
 .btn-commande:hover {
+  color: #ff6b6b;
   transform: translateY(-3px) scale(1.03);
   box-shadow: 0 6px 20px rgba(255, 107, 107, 0.5);
   background: linear-gradient(135deg, #ff8c42, #ff6b6b);
@@ -1686,7 +1692,7 @@ document.addEventListener('DOMContentLoaded', () => {
   display: block;
   text-align: center;
   margin-top: 1rem;
-  color: #ff6b6b;
+  color: #e15757;
   text-decoration: none;
   font-weight: 600;
   transition: all 0.3s ease;
@@ -2326,8 +2332,8 @@ window.addEventListener('pageshow', function(event) {
 })();
 </script>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+<script src="assets/three.min.js"></script>
+<script src="assets\vanta.waves.min.js"></script>
 
 <script>
 window.initHomeVanta = function () {

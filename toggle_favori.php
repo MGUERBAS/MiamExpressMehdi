@@ -19,8 +19,8 @@ if (!$restaurant_id) {
     exit;
 }
 
-// Si un token CSRF est présent, vérifier-le (sinon on reste compatible)
-if (isset($_POST['csrf_token']) && !fh_verify_csrf($_POST['csrf_token'])) {
+// Vérification CSRF obligatoire pour cette mutation.
+if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
     http_response_code(403);
     echo json_encode(['error' => 'forbidden', 'message' => 'Jeton CSRF invalide.']);
     exit;
