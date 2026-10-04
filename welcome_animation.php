@@ -67,6 +67,9 @@ function wl_render_overlay(): void {
     ?>
 <div id="welcome-overlay" aria-hidden="true">
   <video id="wl-video" src="assets/videos/FoodHub_anim.mp4" playsinline></video>
+  <div id="wl-loading" class="wl-loading">
+    <div class="wl-spinner"></div>
+  </div>
 </div>
 
 <style>
@@ -119,12 +122,43 @@ function wl_render_overlay(): void {
 .wl-container-reveal {
   animation: wlContainerSlideUp 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+/* ── Indicateur de chargement — visible tant que la vidéo n'a pas assez
+   de données pour jouer (chargement initial ou re-buffering en cours
+   de lecture sur connexion lente). ── */
+#wl-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+#wl-loading.wl-loading-visible {
+  opacity: 1;
+}
+.wl-spinner {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 4px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #ff6b6b;
+  animation: wlSpin 0.8s linear infinite;
+}
+@keyframes wlSpin {
+  to { transform: rotate(360deg); }
+}
 </style>
 
 <script>
+var WL_CSRF_TOKEN = <?php require_once __DIR__ . '/csrf_helper.php'; echo json_encode(fh_csrf_token()); ?>;
 (function () {
-  var overlay = document.getElementById('welcome-overlay');
-  var video   = document.getElementById('wl-video');
+  var overlay  = document.getElementById('welcome-overlay');
+  var video    = document.getElementById('wl-video');
+  var loading  = document.getElementById('wl-loading');
   if (!overlay || !video) return;
 
   // Durée réelle de la vidéo (16s + 54 frames à 60fps).
@@ -134,10 +168,38 @@ function wl_render_overlay(): void {
   var KNOWN_DURATION   = 16 + 54 / 60; // 16.9s
   var FADE_BEFORE_END  = 2;            // secondes avant la fin où le fade démarre
 
-  var fadeStarted = false;
-  var revealed    = false;
-  var fadeTimer   = null;
-  var revealTimer = null;
+  var fadeStarted   = false;
+  var revealed      = false;
+  var watchdogTimer = null;
+  var rafId         = null;
+
+  // Progression minimale (en secondes de currentTime) attendue pour
+  // considérer que la vidéo avance encore normalement. Si currentTime
+  // n'a pas bougé d'au moins ce seuil pendant WATCHDOG_STALL_MS, on
+  // considère la vidéo comme bloquée (freeze réseau) et on force la
+  // révélation plutôt que de laisser l'écran noir indéfiniment.
+  var WATCHDOG_STALL_MS = 12000;
+  var lastProgressTime  = 0;
+  var lastProgressAt    = 0;
+
+  // Petit délai avant d'afficher le spinner : évite un flash inutile si
+  // le buffering ne dure que quelques dizaines de ms.
+  var LOADING_SHOW_DELAY_MS = 250;
+  var loadingShowTimer = null;
+
+  function showLoading() {
+    if (!loading || revealed) return;
+    clearTimeout(loadingShowTimer);
+    loadingShowTimer = setTimeout(function () {
+      if (!revealed) loading.classList.add('wl-loading-visible');
+    }, LOADING_SHOW_DELAY_MS);
+  }
+
+  function hideLoading() {
+    if (!loading) return;
+    clearTimeout(loadingShowTimer);
+    loading.classList.remove('wl-loading-visible');
+  }
 
   function startFade() {
     if (fadeStarted) return;
@@ -153,11 +215,12 @@ function wl_render_overlay(): void {
     if (revealed) return;
     revealed = true;
 
-    clearTimeout(fadeTimer);
-    clearTimeout(revealTimer);
+    if (rafId) cancelAnimationFrame(rafId);
+    clearTimeout(watchdogTimer);
+    hideLoading();
 
     // Au cas où revealInterface() serait appelée sans être passée par
-    // startFade() juste avant (ex: event 'ended' qui devance les timers)
+    // startFade() juste avant (ex: event 'ended' qui devance la boucle)
     document.body.classList.remove('wl-pending');
 
     overlay.style.display = 'none';
@@ -168,42 +231,75 @@ function wl_render_overlay(): void {
       container.classList.add('wl-container-reveal');
     }
 
-    fetch('welcome_mark_shown.php', { method: 'POST' }).catch(function () {});
+    var wlFd = new FormData();
+    wlFd.append('csrf_token', WL_CSRF_TOKEN);
+    fetch('welcome_mark_shown.php', { method: 'POST', body: wlFd }).catch(function () {});
     document.dispatchEvent(new Event('wl:revealed'));
   }
 
-  function scheduleFixedTimers() {
-    // Filet de sécurité indépendant du player : garantit le fade et la
-    // révélation même si les events 'timeupdate'/'ended' de la vidéo
-    // se comportent mal (durée mal détectée, buffering...).
-    var fadeDelayMs   = Math.max(0, (KNOWN_DURATION - FADE_BEFORE_END) * 1000);
-    var revealDelayMs = KNOWN_DURATION * 1000;
-    fadeTimer   = setTimeout(startFade, fadeDelayMs);
-    revealTimer = setTimeout(revealInterface, revealDelayMs);
-  }
+  // Boucle basée sur la progression RÉELLE de la vidéo (video.currentTime),
+  // qui n'avance que quand la lecture progresse vraiment. Contrairement à
+  // des setTimeout en temps réel, ça ne coupe jamais la vidéo en avance
+  // en cas de buffering/freeze dû à un mauvais débit.
+  function watchProgress() {
+    if (revealed) return;
 
-  // Complément : si le navigateur arrive quand même à donner une durée
-  // fiable, on garde aussi la détection dynamique en plus des timers fixes.
-  video.addEventListener('timeupdate', function () {
-    if (isFinite(video.duration) && !fadeStarted && (video.duration - video.currentTime) <= FADE_BEFORE_END) {
+    var ct = video.currentTime || 0;
+
+    if (!fadeStarted && ct >= (KNOWN_DURATION - FADE_BEFORE_END)) {
       startFade();
     }
-  });
+    if (ct >= KNOWN_DURATION) {
+      revealInterface();
+      return;
+    }
+
+    // Watchdog anti-freeze : si currentTime ne progresse plus du tout
+    // pendant WATCHDOG_STALL_MS (vidéo réellement bloquée), on ne coupe
+    // pas brutalement — on continue simplement d'attendre, MAIS on
+    // rafraîchit un filet de sécurité ultime pour ne jamais rester
+    // bloqué indéfiniment si le navigateur abandonne le flux.
+    var now = performance.now();
+    if (ct > lastProgressTime + 0.05) {
+      lastProgressTime = ct;
+      lastProgressAt   = now;
+      clearTimeout(watchdogTimer);
+      // Filet de sécurité : si plus AUCUNE progression n'est détectée
+      // pendant longtemps après ce point (flux définitivement mort),
+      // on révèle quand même l'interface pour ne pas bloquer le site.
+      watchdogTimer = setTimeout(function () {
+        if (!revealed) revealInterface();
+      }, WATCHDOG_STALL_MS + (KNOWN_DURATION - ct) * 1000 + 8000);
+    }
+
+    rafId = requestAnimationFrame(watchProgress);
+  }
+
   video.addEventListener('ended', revealInterface);
   video.addEventListener('error', revealInterface);
 
+  // Affiché tant que la vidéo n'a pas assez de données pour continuer
+  // (chargement initial ET re-buffering en cours de lecture).
+  video.addEventListener('waiting', showLoading);
+  video.addEventListener('stalled', showLoading);
+  video.addEventListener('playing', hideLoading);
+  video.addEventListener('canplaythrough', hideLoading);
+
   function beginPlayback() {
-    var timersScheduled = false;
+    var started = false;
+
+    // Spinner visible dès le départ tant que la lecture n'a pas
+    // effectivement commencé (chargement initial sur connexion lente).
+    showLoading();
 
     function onPlaybackStarted() {
-      if (timersScheduled) return;
-      timersScheduled = true;
+      if (started) return;
+      started = true;
       video.removeEventListener('playing', onPlaybackStarted);
-      // Les timers démarrent ici, au moment où la lecture a RÉELLEMENT
-      // commencé (pas au moment où on a appelé play()) — ça évite le
-      // décalage causé par le buffering réseau, qui faisait couper la
-      // vidéo trop tôt par rapport à ce qu'on voyait à l'écran.
-      scheduleFixedTimers();
+      hideLoading();
+      lastProgressTime = video.currentTime || 0;
+      lastProgressAt   = performance.now();
+      watchProgress();
     }
 
     video.addEventListener('playing', onPlaybackStarted);
@@ -212,18 +308,13 @@ function wl_render_overlay(): void {
       video.muted = true;
       video.play().catch(function () {
         // Lecture totalement impossible : ne pas bloquer le site indéfiniment
-        onPlaybackStarted();
+        hideLoading();
+        revealInterface();
       });
     });
   }
 
   beginPlayback();
-
-  // Filet de sécurité ultime au cas où même les timers fixes échoueraient
-  // (onglet mis en arrière-plan, throttling navigateur, etc.)
-  setTimeout(function () {
-    if (!revealed) revealInterface();
-  }, (KNOWN_DURATION + 5) * 1000);
 })();
 </script>
     <?php
