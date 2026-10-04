@@ -16,6 +16,11 @@ if (isset($_SESSION['msg'])) {
     unset($_SESSION['msg']);
 }
 $errors = [];
+$delete_error = $_SESSION['delete_error'] ?? null;
+if ($delete_error !== null) {
+  $errors[] = $delete_error;
+  unset($_SESSION['delete_error']);
+}
 
 // Récupérer les données existantes
 $stmt = $conn->prepare("SELECT * FROM users WHERE user_id = ?");
@@ -30,6 +35,9 @@ if (!$user['compte_actif']) {
 
 // Rediriger les propriétaires vers leur page de profil dédiée
 if ($user['type_compte'] === 'proprietaire' && !fh_is_admin($conn)) {
+  if ($delete_error !== null) {
+    $_SESSION['delete_error'] = $delete_error;
+  }
   header('Location: profile_proprio.php');
   exit;
 }
@@ -94,8 +102,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_change_email']))
 
 // ── Traitement du formulaire principal ───────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  // Sauvegarde AJAX du formulaire principal (voir assets/unsaved_changes.js) :
+  // pas de rechargement de page tant qu'aucune image n'est envoyée.
+  $is_ajax_save = isset($_POST['ajax_unsaved_save']);
+
   // Vérification CSRF pour toutes les actions POST (les AJAX ont été traités plus haut)
   if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
+    if ($is_ajax_save) {
+      header('Content-Type: application/json; charset=utf-8');
+      echo json_encode(['success' => false, 'message' => 'Jeton CSRF invalide.']);
+      exit;
+    }
     $_SESSION['msg'] = 'Jeton CSRF invalide.';
     header('Location: profile.php');
     exit;
@@ -154,14 +171,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conn->prepare("UPDATE users SET nom_user=?, telephone=?, adresse_livraison=?, description_profil=?, photo_profil=?, couleur_vanta=? WHERE user_id=?")
                      ->execute([$nom, $tel, $adresse, $description, $photo_path, $couleur_vanta_form, $uid]);
             }
-            $couleur_vanta_public = $couleur_vanta_form;
-            $_SESSION['msg'] = "Profil mis à jour.";
+                        $couleur_vanta_public = $couleur_vanta_form;
             $_SESSION['nom_user']          = $nom;
             $_SESSION['adresse_livraison'] = $adresse;
             // Rafraîchir
             $stmt->execute([$uid]);
             $user = $stmt->fetch();
+
+            if ($is_ajax_save) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => true, 'message' => '✅ Profil mis à jour.']);
+                exit;
+            }
+
+            $_SESSION['msg'] = "Profil mis à jour.";
             header('Location: profile.php');
+            exit;
+        } elseif ($is_ajax_save) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['success' => false, 'message' => implode(' ', $errors)]);
             exit;
         }
     }
@@ -186,6 +214,8 @@ if ($row_pending && !$user['email_fictif']) $pending_email = $row_pending['new_e
   <title>Profil</title>
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="profil_image.css">
+  <link rel="stylesheet" href="assets/unsaved_changes.css">
+  <link rel="stylesheet" href="assets/profile.css">
 </head>
 <body>
   <?php include 'sidebar.php'; ?>
@@ -212,9 +242,7 @@ if ($row_pending && !$user['email_fictif']) $pending_email = $row_pending['new_e
     <a href="profil_public.php?user_id=<?= $uid ?>" class="btn-public-profile">👁️ Voir mon profil public</a>
   </div>
 
-  <!-- ══════════════════════════════════════
-       SECTION EMAIL + VÉRIFICATION
-  ══════════════════════════════════════ -->
+  <!-- SECTION EMAIL + VÉRIFICATION -->
   <div class="email-section">
     <h4>📧 Adresse email</h4>
 
@@ -269,9 +297,8 @@ if ($row_pending && !$user['email_fictif']) $pending_email = $row_pending['new_e
       </div>
     </details>
   </div>
-  <!-- ══════════════════════════════════════ -->
 
-  <form method="post" action="profile.php" class="form" enctype="multipart/form-data">
+  <form method="post" action="profile.php" class="form" id="profile-form" enctype="multipart/form-data">
     <?= fh_csrf_field() ?>
     <input type="text"  maxlength="45" name="nom_user"  required value="<?= htmlspecialchars($_POST['nom_user'] ?? $user['nom_user']) ?>"><br>
     <input type="text"  name="telephone" placeholder="Téléphone" value="<?= htmlspecialchars($_POST['telephone'] ?? $user['telephone'] ?? '') ?>">
@@ -279,8 +306,6 @@ if ($row_pending && !$user['email_fictif']) $pending_email = $row_pending['new_e
     <p style="color:#000000cb;font-size:1rem;margin-bottom:15px;">
       Compte créé le : <b><?= htmlspecialchars(date("d/m/Y H:i", strtotime($user['date_creation']))) ?></b>
     </p>
-
-    <button class="btn" type="submit">Sauvegarder les modifications</button>
 
     <hr>
     <div class="section-photo">
@@ -321,8 +346,6 @@ if ($row_pending && !$user['email_fictif']) $pending_email = $row_pending['new_e
     <?php endif; ?>
     <input type="password" name="motdepasse" placeholder="<?= !empty($user['google_id']) ? 'Définir ou changer le mot de passe' : 'Nouveau mot de passe' ?>"><br>
     <input type="password" name="confirm_motdepasse" placeholder="Confirmer le mot de passe"><br>
-
-    <button class="btn" type="submit">Sauvegarder les modifications</button>
   </form>
 
     <hr>
@@ -352,8 +375,8 @@ if ($row_pending && !$user['email_fictif']) $pending_email = $row_pending['new_e
 
   <p style="margin-top:20px;margin-bottom:-10px;"><a href="home.php">← Retour</a></p>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+<script src="assets/three.min.js"></script>
+<script src="assets\vanta.waves.min.js"></script>
 <script>
 window.vantaEffect = VANTA.WAVES({
   el: "body", mouseControls: true, touchControls: true, gyroControls: false,
@@ -470,333 +493,22 @@ document.getElementById('btn-change-email')?.addEventListener('click', async fun
 });
 </script>
 
-<style>
-/* ── Styles page profil ── */
-.container {
-  max-width: 700px; margin: 100px auto; padding: 40px;
-  border-radius: 20px; backdrop-filter: blur(15px);
-  background: rgba(255,255,255,0.15);
-  box-shadow: 0 8px 30px rgba(0,0,0,0.25);
-  border: 1px solid rgba(255,255,255,0.25);
-  color: #fff; text-align: center;
-  font-family: 'HSR', sans-serif; animation: fadeIn 0.8s ease;
-}
-.container h2 { color: #000000cb; }
-.container h4 { color: rgba(0,0,0,0.75); }
-.container p  { color: #000000cb; }
-
-/* ── Section email ── */
-.email-section {
-  background: rgba(255,255,255,0.18);
-  border-radius: 1rem; padding: 1.4rem 1.6rem;
-  padding-bottom: 0.6rem;
-  margin-bottom: 0.2rem; text-align: left;
-}
-.email-section h4 {
-  color: #333 !important;
-  margin: 0 0 0.8rem 0;
-  font-size: 1.1rem;
-}
-.email-current-row {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.8rem;
-}
-.email-address {
-  font-weight: 600;
-  color: #333;
-  font-size: 1rem;
-  word-break: break-all;
-}
-.badge-email {
-  padding: 0.25rem 0.7rem;
-  border-radius: 10px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.badge-email.verifie    { background: rgba(76,175,80,0.2);  color: #2e7d32; }
-.badge-email.non-verifie{ background: rgba(255,152,0,0.2);  color: #e65100; }
-.badge-email.fictif     { background: rgba(158,158,158,0.2);color: #555; }
-
-.pending-email-box {
-  background: rgba(33,150,243,0.12);
-  border-left: 4px solid #2196F3;
-  border-radius: 0.8rem;
-  padding: 0.8rem 1rem;
-  color: #1565c0;
-  font-size: 0.9rem;
-  margin-bottom: 0.8rem;
-  line-height: 1.5;
-}
-
-.verify-alert {
-  background: rgba(255,152,0,0.12);
-  border-left: 4px solid #FF9800;
-  border-radius: 0.8rem;
-  padding: 0.9rem 1rem;
-  color: #e65100;
-  font-size: 0.9rem;
-  margin-bottom: 0.8rem;
-  line-height: 1.5;
-}
-.verify-alert p { margin: 0 0 0.7rem; color: #e65100; }
-
-.btn-resend {
-  padding: 0.6rem 1.2rem;
-  background: #f68b00;
-  color: white; border: none; border-radius: 10px;
-  font-family: 'HSR', sans-serif; font-weight: 600; font-size: 0.9rem;
-  cursor: pointer; transition: all 0.3s ease;
-  box-shadow: 0 4px 12px rgba(255,152,0,0.3);
-}
-.btn-resend:hover { backdrop-filter: blur(10px); transition: all 0.3s ease; transform: translateY(-2px); box-shadow: 0 6px 18px rgba(255,152,0,0.4); background:  #f68b00a4; }
-.btn-resend:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
-
-/* Details / summary changement email */
-.change-email-details {
-  margin-top: 0.8rem;
-}
-.change-email-details summary {
-  cursor: pointer;
-  color: #7cc6e6;
-  font-weight: 600;
-  font-size: 0.95rem;
-  padding: 0.5rem 0;
-  transition: color 0.3s ease;
-  list-style: none;
-
-}
-.change-email-details summary::-webkit-details-marker { display: none; }
-.change-email-details summary::before { content: '▶ '; font-size: 0.75rem; }
-.change-email-details[open] summary::before { content: '▼ '; }
-.change-email-details summary:hover { color: #5ab3d8; }
-
-.change-email-form {
-  padding: 1rem 0 0.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-}
-.change-email-info {
-  color: #555 !important;
-  font-size: 0.88rem !important;
-  line-height: 1.5;
-  margin: 0 !important;
-}
-.change-email-form input[type="email"] {
-  width: 100%; padding: 10px 14px; border-radius: 10px;
-  border: 1px solid rgba(124,198,230,0.4);
-  background: rgba(255,255,255,0.55);
-  font-family: 'HSR', sans-serif; font-size: 0.95rem;
-  outline: none; box-sizing: border-box; transition: all 0.3s ease; color: #222;
-}
-.change-email-form input[type="email"]:focus {
-  border-color: #7cc6e6; background: rgba(255,255,255,0.8);
-  box-shadow: 0 0 8px rgba(124,198,230,0.3);
-    transform: scale(1.013);
-}
-
-.checkbox-label-small {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  cursor: pointer;
-  font-size: 0.85rem;
-  color: #444;
-  font-family: 'HSR', sans-serif;
-  line-height: 1.4;
-}
-.checkbox-label-small input[type="checkbox"] {
-  width: 16px !important;
-  height: 16px !important;
-  min-width: 16px;
-  margin: 2px 0 0 0 !important;
-  padding: 0 !important;
-  accent-color: #7cc6e6;
-  cursor: pointer;
-  flex-shrink: 0;
-  transform: none !important;
-}
-.checkbox-label-small input[type="checkbox"]:focus { transform: none !important; }
-
-.btn-change-email {
-  margin-top: 2px;
-  padding: 0.65rem 1.4rem;
-  background: #5ab3d8;
-  color: white; border: none; border-radius: 10px;
-  font-family: 'HSR', sans-serif; font-weight: 600; font-size: 0.95rem;
-  cursor: pointer; transition: all 0.3s ease;
-  box-shadow: 0 4px 12px rgba(124,198,230,0.35); align-self: center;
-}
-.btn-change-email:hover {
-  transform: translateY(-2px); box-shadow: 0 6px 18px rgba(124,198,230,0.5);
-  background: #7cc6e6c4; backdrop-filter: blur(5px); transform: scale(1.02);
-}
-.btn-change-email:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
-
-/* Messages inline (succès/erreur AJAX) */
-.inline-msg { margin-bottom: -20px; padding: 8px 12px; border-radius: 8px; font-size: 0.88rem; font-weight: 600; line-height: 1.4; }
-.inline-msg.success { margin-top: 4px; margin-bottom: -3px; background: rgba(76,175,80,0.15); border-left: 3px solid #4CAF50; color: #2e7d32; }
-.inline-msg.error   { margin-top: 4px; margin-bottom: -3px; background: rgba(255,77,77,0.15);  border-left: 3px solid #ff4d4d; color: #8b0000; }
-#resend-msg.inline-msg.success { margin-top: 12px; }
-
-/* ── Reste des styles profil ── */
-.profile-preview {
-  display: flex; flex-direction: column; align-items: center;
-  gap: 1rem; margin-bottom: 1rem; padding: 1.5rem;
-  background: rgba(255,255,255,0.21); border-radius: 15px;
-}
-.current-photo {
-  width: 120px; height: 120px;
-  border-radius: 50%; overflow: hidden; border: 4px solid #ff6b6b;
-}
-.current-photo img { width: 100%; height: 100%; object-fit: cover; }
-.default-photo {
-  width: 100%; height: 100%;
-  background: linear-gradient(135deg, #ff6b6b, #ff8c42);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 3rem; font-weight: 700; color: white;
-}
-.form input {
-  width: 90%; margin: 10px 0; padding: 12px;
-  border-radius: 10px; border: none;
-  background: rgba(255,255,255,0.25); color: #000;
-  font-size: 1rem; outline: none;
-  transition: background 0.3s ease, transform 0.2s;
-  font-family: 'HSR';
-}
-.form textarea {
-  width: 90%; padding: 12px; border-radius: 10px; border: none;
-  background: rgba(255,255,255,0.25); color: #000;
-  font-size: 1rem; font-family: 'HSR'; resize: none; margin: 10px 0;
-}
-.form input:focus, .form textarea:focus {
-  background: rgba(255,255,255,0.35); transform: scale(1.02);
-}
-hr { margin-top: 20px; }
-.btn {
-  font-family: 'HSR', sans-serif; background: var(--accent); color: white;
-  border: none; border-radius: 12px; padding: 10px 18px;
-  cursor: pointer; transition: all 0.3s ease;
-}
-.btn:hover { background: var(--accent-dark); transform: translateY(-2px); }
-.btn-delete-photo {
-  padding: 8px 16px; background: rgba(244,67,54,0.7); color: white;
-  border: none; border-radius: 8px; font-family: 'HSR', sans-serif;
-  cursor: pointer; font-weight: 600; transition: all 0.3s ease;
-  box-shadow: 0 4px 12px rgba(244,67,54,0.3);
-}
-.btn-delete-photo:hover { background: rgba(244,67,54,0.85); transform: translateY(-2px); }
-.btn-public-profile {
-  display: inline-flex; align-items: center; justify-content: center;
-  padding: 12px 24px; margin-top: 12px;
-  background: linear-gradient(135deg, #33b0d2, #58edf5);
-  color: white; text-decoration: none; border-radius: 12px;
-  font-family: 'HSR', sans-serif; font-weight: 600; font-size: 1rem;
-  cursor: pointer; transition: all 0.35s ease;
-  box-shadow: 0 6px 20px rgba(51,176,210,0.3); border: none;
-  position: relative; overflow: hidden;
-}
-.btn-public-profile:hover {
-  transform: translateY(-4px) scale(1.05);
-  box-shadow: 0 10px 30px rgba(51,176,210,0.5);
-  background: linear-gradient(135deg, #58edf5, #33b0d2); color: white;
-}
-.btn-del {
-  padding: 15px 23px; font-size: 1.3rem; backdrop-filter: blur(15px);
-  background: rgba(231,131,131,0.62); box-shadow: 0 8px 30px rgba(0,0,0,0.25);
-  border: none; border-radius: 12px; color: #fff;
-  font-weight: 600; cursor: pointer; transition: all 0.3s ease;
-}
-.btn-del:hover {
-  background: rgba(255,100,100,0.75);
-  box-shadow: 0 8px 35px rgba(255,80,80,0.5);
-  transform: translateY(-3px) scale(1.03);
-}
-.success {
-  background: rgba(0,255,127,0.25); padding: 10px;
-  border-radius: 10px; margin-bottom: 15px;
-}
-.error {
-  background: rgba(255,77,77,0.25); padding: 10px;
-  border-radius: 10px; margin-bottom: 15px;
-}
-ul li {
-  background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
-  border-radius: 12px; padding: 12px 18px; margin-bottom: 10px;
-  text-align: center; display: flex; justify-content: space-between;
-  align-items: center; transition: all 0.3s ease; color: rgba(53,53,53,0.85);
-}
-ul li:hover { background: rgba(255,255,255,0.22); transform: translateY(-2px); }
-@keyframes fadeIn {
-  from { opacity:0; transform: translateY(10px); }
-  to   { opacity:1; transform: translateY(0); }
-}
-
-.btn-export {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.7rem 1.3rem;
-  font-size: 1rem;
-  font-weight: 600;
-  font-family: 'HSR', sans-serif;
-  color: #fff;
-  background: linear-gradient(135deg, #ff6b6b, #ffc342);
-  border: none;
-  border-radius: 14px;
-  cursor: pointer;
-  text-decoration: none;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.18);
-  transition: all 0.35s ease;
-  position: relative;
-  overflow: hidden;
-}
-.btn-export::after {
-  content: "";
-  position: absolute;
-  top: 0; left: -100%;
-  width: 100%; height: 100%;
-  background: rgba(255,255,255,0.25);
-  transition: all 0.4s ease;
-  border-radius: 14px;
-}
-.btn-export:hover::after { left: 0; }
-.btn-export:hover {
-  transform: translateY(-4px) scale(1.03);
-  box-shadow: 0 12px 25px rgba(0,0,0,0.25);
-  background: linear-gradient(135deg, #ff8c42, #ff6b6b);
-}
-.btn-export-json {
-  background: rgba(255,255,255,0.35);
-  color: #444;
-  box-shadow: 0 4px 14px rgba(0,0,0,0.1);
-  border: 1px solid rgba(255,255,255,0.5);
-}
-.btn-export-json:hover {
-  background: rgba(255,255,255,0.55);
-  color: #222;
-}
-input[type="file"]::file-selector-button {
-    background: rgba(176, 176, 176, 0.25);
-    font-family: 'HSR';
-    border-radius: 10px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-    border: none;
-    font-size: 0.8rem;
-    padding: 6px 10px;
-    transition: all ease 0.3s;
-}
-
-input[type="file"]::file-selector-button:hover {
-    background: rgba(176, 176, 176, 0.25);
-    transform: scale(1.03);
-}
-</style>
 </main>
 <script src="address-autocomplete.js"></script>
+<script src="assets/unsaved_changes.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  initUnsavedChangesTracker({
+    form: '#profile-form',
+    onReset: () => {
+      const preview = document.getElementById('photo-preview');
+      if (preview) preview.style.display = 'none';
+      const colorInput = document.getElementById('couleur_vanta');
+      const colorText = document.getElementById('color-preview-text');
+      if (colorInput && colorText) colorText.textContent = colorInput.value;
+    }
+  });
+});
+</script>
 </body>
 </html>
