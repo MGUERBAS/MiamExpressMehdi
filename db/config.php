@@ -1,5 +1,27 @@
 <?php
 // db/config.php
+
+// ── Headers de securite HTTP (appliques sur toutes les pages qui incluent config.php) ──
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+    header(
+        "Content-Security-Policy: " .
+        "default-src 'self'; " .
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://www.google.com https://www.gstatic.com https://www.youtube.com; " .
+        "style-src 'self' 'unsafe-inline' https://unpkg.com; " .
+        "img-src 'self' data: https:; " .
+        "font-src 'self' data: https://raw.githubusercontent.com; " .
+        "media-src 'self' https://raw.githubusercontent.com; " .
+        "connect-src 'self' https://nominatim.openstreetmap.org; " .
+        "frame-src https://www.youtube.com https://www.google.com https://player.twitch.tv; " .
+        "object-src 'none'; " .
+        "base-uri 'self';"
+    );
+}
+
 ini_set('display_errors', 0);
 ini_set('log_errors', 1);
 ini_set('error_log', __DIR__ . '/../logs/php_errors.log');

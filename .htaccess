@@ -18,5 +18,15 @@ ErrorDocument 404 /404.php
     Deny from all
 </FilesMatch>
 
+# -- Cookie de session securise (ignore sous PHP-FPM : voir .user.ini) --
+<IfModule mod_php7.c>
+    php_value session.cookie_httponly 1
+    php_value session.cookie_samesite Lax
+</IfModule>
+<IfModule mod_php8.c>
+    php_value session.cookie_httponly 1
+    php_value session.cookie_samesite Lax
+</IfModule>
+
 # Désactiver la signature du serveur
 ServerSignature Off
