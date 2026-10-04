@@ -28,7 +28,11 @@
     border: 1px solid rgba(255, 255, 255, 0.1);
     box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
     transition: all 0.3s ease;
-  }
+    }
+
+    .mission-text {
+      padding-bottom: -1rem;
+    }
 
   .apropos-section:hover,
   .contact-section:hover,
@@ -67,6 +71,7 @@
     margin-bottom: 1.5rem;
     border-left: 4px solid var(--accent);
     box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.2);
+    padding-bottom: 0.6rem;
   }
 
   .mission-text p {
@@ -177,3 +182,51 @@
       background: rgba(255, 255, 255, 0.22);
       transform: translateY(-2px);
     }
+
+    .dl-apk,
+.dl-apk:link,
+.dl-apk:visited,
+.dl-apk:hover,
+.dl-apk:active,
+.dl-apk:focus {
+  margin-bottom: 1rem;
+  margin-top: 1rem;
+  text-decoration: none;
+  color: #fff;
+  font-size: 1.1rem;
+  background: linear-gradient(135deg, #ff6b6b, #ffc342);
+  border: none;
+  border-radius: 14px;
+  padding: 1rem 1.6rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.35s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.dl-apk {
+  display: block;
+  width: fit-content;
+  justify-content: center;
+  justify-self: center;
+  margin-top: 20px;
+}
+
+    .dl-apk::after {
+      content: "";
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%; height: 100%;
+      background: rgba(255,255,255,0.25);
+      transition: all 0.4s ease;
+      border-radius: 14px;
+    }
+    .dl-apk:hover::after { left: 0; }
+    .dl-apk:hover,
+.dl-apk:focus-visible {
+  transform: translateY(-4px) scale(1.03);
+  box-shadow: 0 12px 25px rgba(0,0,0,0.25);
+  background: linear-gradient(135deg, #ff8c42, #ff6b6b);
+  color:#ff6b6b;
+}

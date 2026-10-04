@@ -36,9 +36,17 @@ $error = ''; // pas de POST dans cette page donc pas d'erreur a verifier (inutil
         
         <p>Date de mise en ligne publique officielle :</p>
         <p><strong>Mardi 19 Mai 2026, 2:09 <i>(UTC+2, Paris)</i>.</strong></p>
-        </div>
         
-        <div class="developer-info">
+        <p>Date de premier build de l'APK FoodHub :</p>
+        <p><strong>Vendredi 25 Septembre 2026, 1:58 <i>(UTC+2, Paris)</i>.</strong></p>
+        
+        <p style="justify-self: center; margin-top: 10px;"><i>FoodHub 3.5.0 - Tous droits réservés. <b>© 2025-2026 Mehdi Guerbas</b></i></p>
+        <a class="dl-apk" style="margin-bottom: 15px; margin-top: 15px;" href="/downloads/FoodHub-3.5.0.apk" download>
+          Télécharger l'APK FoodHub
+        </a>
+      </div>
+
+      <div class="developer-info">
           <h3>Développeur</h3>
           <p>Projet réalisé par <strong>Mehdi</strong>, étudiant en BTS SIO.</p>
           <p>Mentions/Remerciements :
@@ -224,8 +232,8 @@ $error = ''; // pas de POST dans cette page donc pas d'erreur a verifier (inutil
   </main>
 
   <!-- Scripts du fond3D ma gueule -->
-  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+  <script src="assets/three.min.js"></script>
+  <script src="assets\vanta.waves.min.js"></script>
 
 <script>
   window.vantaEffect = VANTA.WAVES({
