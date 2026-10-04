@@ -2,8 +2,15 @@
 // contact_admin.php
 session_start();
 require_once 'db/config.php';
+
+if (!isset($_SESSION['user_id'])) {
+    header("Location: /login.php");
+    exit;
+}
+
 require_once 'mail_helper.php';
 require_once __DIR__ . '/csrf_helper.php';
+require_once __DIR__ . '/rate_limit_helper.php';
 
 $message = '';
 $error = '';
@@ -14,12 +21,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
         $error = 'Jeton CSRF invalide.';
     } else {
+    // -- Anti-flood : 1 message toutes les 5 minutes --
+    $rl = fh_check_rate_limit($conn, (int)$_SESSION['user_id'], 'contact_admin', 1, 300);
+    if (!$rl['allowed']) {
+        $error = "⏳ Tu as déjà envoyé un message récemment. Merci de patienter " . fh_format_attente($rl['attendre']) . " avant d'en renvoyer un.";
+    } else {
     $nom = trim($_POST['nom'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $sujet = trim($_POST['sujet'] ?? '');
     $contenu = trim($_POST['message'] ?? '');
     $type_message = $_POST['type_message'] ?? 'general';
-    $contact_method = $_POST['contact_method'] ?? 'foodhub'; // 'foodhub' | 'email'
+    $contact_method = $_POST['contact_method'] ?? 'foodhub'; // 'foodhub' ou 'email'
 
     // Validation
     if (empty($nom) || empty($email) || empty($sujet) || empty($contenu)) {
@@ -65,6 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Exception $e) {
             $error = "❌ Erreur lors de l'envoi du message. Veuillez réessayer.";
         }
+    }
     }
     }
 }
@@ -301,8 +314,8 @@ if (isset($_SESSION['contact_success'])) {
         <p><a href="<?= isset($_SESSION['user_id']) ? 'home.php' : 'index.php' ?>" class="back-link">← Retour</a></p>
     </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/vanta/dist/vanta.waves.min.js"></script>
+    <script src="assets/three.min.js"></script>
+    <script src="assets\vanta.waves.min.js"></script>
 
     <script>
         window.vantaEffect = VANTA.WAVES({

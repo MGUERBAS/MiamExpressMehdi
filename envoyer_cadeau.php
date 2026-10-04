@@ -3,6 +3,7 @@
 session_start();
 require_once 'db/config.php';
 require_once __DIR__ . '/csrf_helper.php';
+require_once __DIR__ . '/rate_limit_helper.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -19,6 +20,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
     http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'Session expirée, recharge la page.']);
+    exit;
+}
+
+// -- Anti-flood : max 3 cadeaux toutes les 5 minutes --
+$rl = fh_check_rate_limit($conn, (int)$_SESSION['user_id'], 'envoyer_cadeau', 3, 300);
+if (!$rl['allowed']) {
+    echo json_encode(['success' => false, 'message' => "⏳ Tu envoies trop de cadeaux d'un coup ! Réessaie dans " . fh_format_attente($rl['attendre']) . "."]);
     exit;
 }
 

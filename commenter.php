@@ -4,6 +4,7 @@ session_start();
 require_once 'db/config.php';
 require_once 'upload_helper.php';
 require_once 'csrf_helper.php';
+require_once 'rate_limit_helper.php';
 if (!isset($_SESSION['user_id'])) {
     if (isset($_POST['ajax_avis'])) {
         header('Content-Type: application/json; charset=utf-8');
@@ -33,6 +34,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $commentaire   = trim($_POST['commentaire'] ?? '');
 
     if ($is_ajax) { header('Content-Type: application/json; charset=utf-8'); }
+
+    // -- Anti-flood : max 3 avis toutes les 3 minutes --
+    $rl = fh_check_rate_limit($conn, $uid, 'commenter', 3, 180);
+    if (!$rl['allowed']) {
+        $msg_attente = "⏳ Tu postes trop vite ! Réessaie dans " . fh_format_attente($rl['attendre']) . ".";
+        if ($is_ajax) { echo json_encode(['success' => false, 'error' => $msg_attente]); exit; }
+        $_SESSION['message'] = $msg_attente;
+        header("Location: menu.php?restaurant_id=" . $restaurant_id); exit;
+    }
 
     if ($restaurant_id <= 0 || $commentaire === '') {
         if ($is_ajax) { echo json_encode(['success' => false, 'error' => 'Données manquantes.']); exit; }
