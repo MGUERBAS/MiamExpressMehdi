@@ -1,12 +1,14 @@
 <!-- index.php -->
-<?php header(header: "Content-Type: text/html; charset=utf-8"); 
+<?php header("Content-Type: text/html; charset=utf-8");
 session_start();
+require_once 'db/config.php'; // applique la maintenance
 $connected = isset($_SESSION['user_id']);
 if ($connected):
   header("Location: home.php");
   exit;
 endif;
 ?>
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
