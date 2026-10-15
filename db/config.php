@@ -75,6 +75,10 @@ try {
 // Logique web uniquement (ignorée en CLI/cron)
 if (PHP_SAPI !== 'cli') {
     require_once __DIR__ . '/../not_found_helper.php';
+    // Maintenance globale : bloque (GET/POST/AJAX) tout sauf login + administration d'un admin connecté
+    require_once __DIR__ . '/../maintenance_helper.php';
+    fh_maintenance_gate($conn);
+    fh_maintenance_inject_watcher();
     //Vérification compte désactivé
     //Pages qui ont PAS besoin de cette vérification
     $page_actuelle = basename($_SERVER['PHP_SELF']);
