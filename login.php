@@ -6,9 +6,12 @@ require_once 'config_recaptcha.php';
 require_once __DIR__ . '/csrf_helper.php';
 
 if (isset($_SESSION['user_id'])) {
-    header('Location: home.php');
+    // un admin déjà connecté est envoyé vers l'administration si une maintenance est en cours(le reste du site est fermé)
+    $cible_login = (fh_maintenance_is_active($conn) && fh_maintenance_is_admin($conn)) ? 'admin_maintenance.php' : 'home.php';
+    header('Location: ' . $cible_login);
     exit;
 }
+
 
 // Vérifier si la bdd contient des utilisateurs
 $stmt = $conn->query("SELECT COUNT(*) as nb_users FROM users");
@@ -197,7 +200,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['ajax_forgot']) && !i
 
                 $conn->prepare("UPDATE users SET derniere_connexion = NOW() WHERE user_id = ?")
                      ->execute([$user['user_id']]);
-                header("Location: home.php");
+                $cible_login = (fh_maintenance_is_active($conn) && fh_maintenance_is_admin($conn)) ? 'admin_maintenance.php' : 'home.php';
+                header("Location: " . $cible_login);
                 exit;
             } else {
                 $error = "Identifiants incorrects.";
