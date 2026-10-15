@@ -90,6 +90,7 @@ if (isset($_SESSION['user_id'])) {
         $fh_nav_items[] = ['icon' => '📩', 'label' => 'Messages', 'href' => 'admin_messages.php'];
         $fh_nav_items[] = ['icon' => '🎟️', 'label' => 'Coupons', 'href' => 'admin_coupons.php'];
         $fh_nav_items[] = ['icon' => '📢', 'label' => 'Annonces', 'href' => 'admin_annonces.php'];
+        $fh_nav_items[] = ['icon' => '🛠️', 'label' => 'Maintenance', 'href' => 'admin_maintenance.php'];
     }
 
     $fh_nav_items[] = ['icon' => '⚔️', 'label' => 'Smash en direct', 'href' => 'stream_smash.php'];
@@ -159,6 +160,7 @@ html { zoom: var(--fh-zoom); }
     <a href="admin_messages.php">📩 Messages</a>
     <a href="admin_coupons.php">🎟️ Coupons</a>
     <a href="admin_annonces.php">📢 Annonces</a>
+    <a href="admin_maintenance.php">🛠️ Maintenance</a>
   <?php endif; ?>
     <!-- <a href="archives_sio.php">🗄️ Lore SIO</a> -->
     <a id="smash" href="stream_smash.php">⚔️ Smash en direct</a>
