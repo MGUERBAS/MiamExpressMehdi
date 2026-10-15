@@ -3,9 +3,9 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: mysql-foodhub-sio.alwaysdata.net
--- Generation Time: Sep 27, 2026 at 01:43 PM
+-- Generation Time: Oct 15, 2026 at 07:04 PM
 -- Server version: 11.4.13-MariaDB
--- PHP Version: 8.4.25
+-- PHP Version: 8.4.26
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -455,6 +455,18 @@ CREATE TABLE `panier` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `parametres_site`
+--
+
+CREATE TABLE `parametres_site` (
+  `cle` varchar(100) NOT NULL,
+  `valeur` text DEFAULT NULL,
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `parametres_stream`
 --
 
@@ -810,6 +822,12 @@ ALTER TABLE `panier`
   ADD PRIMARY KEY (`panier_id`),
   ADD KEY `user_id` (`user_id`),
   ADD KEY `plat_id` (`plat_id`);
+
+--
+-- Indexes for table `parametres_site`
+--
+ALTER TABLE `parametres_site`
+  ADD PRIMARY KEY (`cle`);
 
 --
 -- Indexes for table `parametres_stream`
