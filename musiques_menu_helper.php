@@ -30,11 +30,11 @@ function fh_musiques_menu_disponibles(): array {
         'nte_room_city_qingkongtajiuba' => ['label' => "NTE - Restaurant de la Skytower d'Hethereau", 'url' => 'https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/Music_Sence_Room_City_QingKongTaJiuBa_bpm86_44.wav'],
         'nte_room_city_shop_basic_02' => ['label' => 'NTE - Shop_Basic_02', 'url' => 'https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/Music_Sence_Room_City_Shop_Basic_02_bpm100_44.wav'],
         'nte_room_city_zhaoxiangguan' => ['label' => 'NTE - Studio Film Orbit', 'url' => 'https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/Music_Sence_Room_City_ZhaoXiangGuan_bpm85.wav'],
-        'nte_room_city_zhiansuo' => ['label' => "Hôpital Municipal D'Hethereau", 'url' => 'https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/Music_Sence_Room_City_ZhiAnSuo_bpm65_44.wav'],
-        // 'acnh_mairie' => ['label' => '🏝️ Animal Crossing - Mairie', 'url' => 'https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/Mairie - Animal Crossing New Horizons OST.mp3'],
-        // 'wiiu_mii_editor' => ['label' => '🎨 Wii U - Mii Editor', 'url' => 'https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/Mii Editor - Mii Maker (Wii U) OST.mp3'],
-        // 'wiiu_compte' => ['label' => '⚙️ Wii U - Paramètres du compte', 'url' => 'https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/Account Settings Wii U System Music.mp3'],
-        // 'switch_news' => ['label' => '📰 Nintendo Switch - News', 'url' => 'https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/News - Nintendo Switch Music.mp3'],
+        'nte_room_city_zhiansuo' => ['label' => "Poste de police de H.P.S", 'url' => 'https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/Music_Sence_Room_City_ZhiAnSuo_bpm65_44.wav'],
+        // 'acnh_mairie' => ['label' => 'Animal Crossing - Mairie', 'url' => 'https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/Mairie - Animal Crossing New Horizons OST.mp3'],
+        // 'wiiu_mii_editor' => ['label' => 'Wii U - Mii Editor', 'url' => 'https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/Mii Editor - Mii Maker (Wii U) OST.mp3'],
+        // 'wiiu_compte' => ['label' => 'Wii U - Paramètres du compte', 'url' => 'https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/Account Settings Wii U System Music.mp3'],
+        // 'switch_news' => ['label' => 'Nintendo Switch - News', 'url' => 'https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/News - Nintendo Switch Music.mp3'],
     ];
 }
 
