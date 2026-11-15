@@ -18,7 +18,7 @@ $error = ''; // pas de POST dans cette page donc pas d'erreur a verifier (inutil
   <?php include 'sidebar.php'; ?>
 </head>
 <body>
-  <audio id="player" autoplay loop> <source src="https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/Nintendo 3DS Internet Settings Theme (High Quality, 2022 Remastered).mp3" type="audio/mpeg"> </audio>
+  <audio id="player" autoplay loop preload="none"> <source src="https://raw.githubusercontent.com/MGUERBAS/foodhub-assets/refs/heads/main/3DS-internet-theme.mp3" type="audio/mpeg"> </audio>
   <?php include "slider_son.php"; ?>
   <main class="container">
     <h1>À propos de FoodHub</h1>

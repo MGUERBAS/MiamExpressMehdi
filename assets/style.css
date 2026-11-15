@@ -10,10 +10,13 @@
 }
 @font-face {
   font-family: 'HSR';
-  src: "font/HSR.ttf" format('truetype');
+  src: url("font/HSR.ttf") format('truetype');
   font-weight: normal;
   font-style: normal;
 }
+
+/** { font-family: 'HSR', 'Segoe UI', Arial, sans-serif; } */
+
 * {
   box-sizing: border-box;
 }

@@ -43,12 +43,13 @@ $poster = is_file($video_dir . 'maintenance_poster.jpg')
 <html lang="fr" data-fh-maintenance="page"<?= empty($sources) ? ' class="no-video"' : '' ?>>
 <head>
     <meta charset="UTF-8">
+    <link rel="icon" type="image/x-icon" href="FoodHubLogo.ico">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#000000">
-    <!-- Sans JavaScript : on recharge la page, qui redirige d'elle-même quand la maintenance est terminée -->
+    <!-- sans JS : on recharge la page, qui redirige d'elle-même quand la maintenance est terminée -->
     <noscript><meta http-equiv="refresh" content="30"></noscript>
-    <title>FoodHub</title>
+    <title>Maintenance en cours... - FoodHub </title>
     <style>
         html, body {
             margin: 0;
