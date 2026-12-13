@@ -132,16 +132,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       header('Location: profile.php');
       exit;
     } else {
-        $nom               = trim($_POST['nom_user']            ?? '');
-        $tel               = trim($_POST['telephone']           ?? '');
-        $adresse           = trim($_POST['adresse_livraison']   ?? '');
-        $description       = trim($_POST['description_profil']  ?? '');
+        $nom = trim($_POST['nom_user']            ?? '');
+        $tel = trim($_POST['telephone']           ?? '');
+        $adresse = trim($_POST['adresse_livraison']   ?? '');
+        $description = trim($_POST['description_profil']  ?? '');
         $couleur_vanta_form = trim($_POST['couleur_vanta']      ?? '#7cc6e6');
-        $new_pass          = $_POST['motdepasse']               ?? '';
-        $confirm_pass      = $_POST['confirm_motdepasse']       ?? '';
+        $new_pass = $_POST['motdepasse']               ?? '';
+        $confirm_pass = $_POST['confirm_motdepasse']       ?? '';
 
         if ($nom === '') $errors[] = "Nom requis.";
-
+        if (mb_strlen($nom) > 45) $errors[] = "Le nom ne doit pas dépasser 45 caractères.";
+        if (preg_match('~https?://|www\.|[a-z0-9-]+\.(cc|com|net|ru|top|xyz|io)\b~i', $nom)) $errors[] = "Le nom ne peut pas contenir de lien.";
         if ($new_pass !== '') {
             if ($new_pass !== $confirm_pass) $errors[] = "Les mots de passe ne correspondent pas.";
             elseif (strlen($new_pass) < 6)   $errors[] = "Mot de passe trop court (6+).";
