@@ -44,7 +44,7 @@ $stmt_r = $conn->prepare("SELECT * FROM restaurants WHERE proprietaire_id = ? OR
 $stmt_r->execute([$uid]);
 $restaurants = $stmt_r->fetchAll(PDO::FETCH_ASSOC);
 
-// ── AJAX : Renvoyer l'email de vérification ──────────────────
+// AJAX : Renvoyer l'email de vérification
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_resend_verify'])) {
     header('Content-Type: application/json; charset=utf-8');
   require_once 'mail_helper.php';
@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_resend_verify'])
     exit;
 }
 
-// ── AJAX : Demande de changement d'email ─────────────────────
+// AJAX : Demande de changement d'email 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_change_email'])) {
     header('Content-Type: application/json; charset=utf-8');
     require_once 'mail_helper.php';
@@ -94,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_change_email']))
     exit;
 }
 
-// ── Traitement formulaire principal ─────────────────────────
+// Traitement formulaire principal 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   // Sauvegarde AJAX du formulaire principal (voir assets/unsaved_changes.js) :
   // pas de rechargement de page tant qu'aucune image n'est envoyée.
@@ -123,13 +123,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: profile_proprio.php');
         exit;
     } else {
-        $nom = trim($_POST['nom_user']           ?? '');
-        $tel = trim($_POST['telephone']          ?? '');
-        $adresse = trim($_POST['adresse_livraison']  ?? '');
+        $nom = trim($_POST['nom_user'] ?? '');
+        $tel = trim($_POST['telephone'] ?? '');
+        $adresse = trim($_POST['adresse_livraison'] ?? '');
         $description = trim($_POST['description_profil'] ?? '');
-        $couleur_vanta_form = trim($_POST['couleur_vanta']      ?? '#7cc6e6');
-        $new_pass = $_POST['motdepasse']              ?? '';
-        $confirm_pass = $_POST['confirm_motdepasse']      ?? '';
+        $couleur_vanta_form = trim($_POST['couleur_vanta'] ?? '#7cc6e6');
+        $new_pass = $_POST['motdepasse'] ?? '';
+        $confirm_pass = $_POST['confirm_motdepasse'] ?? '';
 
         if ($nom === '') $errors[] = "Nom requis.";
         if (mb_strlen($nom) > 45) $errors[] = "Le nom ne doit pas dépasser 45 caractères.";
@@ -139,15 +139,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             elseif (strlen($new_pass) < 6)   $errors[] = "Mot de passe trop court (6+).";
         }
 
+        // Upload photo (sécurisé)
         $photo_path = $user['photo_profil'];
-        if (isset($_FILES['photo_profil']) && $_FILES['photo_profil']['error'] === UPLOAD_ERR_OK) {
+        $old_photo_path = null;
+
+        if (empty($errors) && isset($_FILES['photo_profil']) && $_FILES['photo_profil']['error'] === UPLOAD_ERR_OK) {
           $upload_dir = 'uploads/profils/';
           if (!is_dir($upload_dir)) mkdir($upload_dir, 0755, true);
           $res = fh_handle_image_upload($_FILES['photo_profil'], $upload_dir, 5242880);
           if ($res['success']) {
-            $new_path = $upload_dir . $res['filename'];
-            if ($photo_path && file_exists($photo_path)) unlink($photo_path);
-            $photo_path = $new_path;
+            $old_photo_path = $photo_path;
+            $photo_path = $upload_dir . $res['filename'];
           } else {
             $errors[] = $res['error'] ?? "Erreur lors de l'upload.";
           }
@@ -162,8 +164,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conn->prepare("UPDATE users SET nom_user=?, telephone=?, adresse_livraison=?, description_profil=?, photo_profil=?, couleur_vanta=? WHERE user_id=?")
                      ->execute([$nom, $tel, $adresse, $description, $photo_path, $couleur_vanta_form, $uid]);
             }
-                        $couleur_vanta_public          = $couleur_vanta_form;
-            $_SESSION['nom_user']          = $nom;
+
+            if ($old_photo_path && $old_photo_path !== $photo_path && file_exists($old_photo_path)) {
+                unlink($old_photo_path);
+            }
+
+            $couleur_vanta_public = $couleur_vanta_form;
+            $_SESSION['nom_user'] = $nom;
             $_SESSION['adresse_livraison'] = $adresse;
             $stmt->execute([$uid]);
             $user = $stmt->fetch();
