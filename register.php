@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $email_fictif = 0;
     }
     // Champ piège : un humain ne le voit pas, un bot le remplit
-    if (!empty($_POST['site_web'])) {
+    if (!empty($_POST['fh_piege'])) {
       $errors[] = "Inscription refusée.";
     }
     // maxlength en HTML se contourne : on revérifie côté serveur
@@ -160,7 +160,7 @@ unset($_SESSION['error_login']);
     <form method="post" action="register.php" class="form">
       <?= fh_csrf_field() ?>
       <div style="position:absolute; left:-9999px;" aria-hidden="true">
-        <input type="text" name="site_web" tabindex="-1" autocomplete="off">
+        <input type="text" name="fh_piege" tabindex="-1" autocomplete="off">
       </div>
       <input type="text" name="nom" maxlength="45" placeholder="Nom complet (max 45 caractères, espaces compris)" required value="<?= htmlspecialchars($_POST['nom'] ?? '') ?>"><br>
       <input type="email" name="email" placeholder="Email" required value="<?= htmlspecialchars($_POST['email'] ?? '') ?>"><br>
@@ -224,12 +224,12 @@ window.vantaEffect = VANTA.WAVES({
 
 // Mise à jour de la box d'info selon l'état de la checkbox
 (function(){
-  const cb           = document.getElementById('email_fictif');
-  const infoBox      = document.getElementById('email-info-box');
-  const infoTxt      = document.getElementById('email-info-text');
+  const cb = document.getElementById('email_fictif');
+  const infoBox = document.getElementById('email-info-box');
+  const infoTxt = document.getElementById('email-info-text');
   const emailTypeBox = document.getElementById('email-type-box');
   const propioNotice = document.getElementById('proprio-email-notice');
-  const typeSelect   = document.getElementById('type_compte');
+  const typeSelect = document.getElementById('type_compte');
 
   function updateCheckbox() {
     if (cb.checked) {
