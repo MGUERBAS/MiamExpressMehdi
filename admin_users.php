@@ -228,18 +228,18 @@ $historique = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         <div class="user-actions">
                             <?php if ($u['compte_actif']): ?>
                                 <button class="btn-action desactiver" 
-                                        onclick="showActionModal(<?= $u['user_id'] ?>, 'desactiver', '<?= htmlspecialchars(json_encode($u['nom_user']), ENT_QUOTES) ?>')">
+                                        onclick="showActionModal(<?= $u['user_id'] ?>, 'desactiver', <?= htmlspecialchars(json_encode($u['nom_user']), ENT_QUOTES) ?>)">
                                     ⏸️ Désactiver
                                 </button>
                             <?php else: ?>
                                 <button class="btn-action activer" 
-                                        onclick="showActionModal(<?= $u['user_id'] ?>, 'activer', '<?= htmlspecialchars(json_encode($u['nom_user']), ENT_QUOTES) ?>')">
+                                        onclick="showActionModal(<?= $u['user_id'] ?>, 'activer', <?= htmlspecialchars(json_encode($u['nom_user']), ENT_QUOTES) ?>)">
                                     ▶️ Activer
                                 </button>
                             <?php endif; ?>
                             
                             <button class="btn-action supprimer" 
-                                    onclick="showActionModal(<?= $u['user_id'] ?>, 'supprimer', '<?= htmlspecialchars(json_encode($u['nom_user']), ENT_QUOTES) ?>')">
+                                    onclick="showActionModal(<?= $u['user_id'] ?>, 'supprimer', <?= htmlspecialchars(json_encode($u['nom_user']), ENT_QUOTES) ?>)">
                                 🗑️ Supprimer
                             </button>
                         </div>
