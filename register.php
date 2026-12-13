@@ -20,20 +20,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
     $errors[] = 'Jeton CSRF invalide.';
   }
-  $nom               = trim($_POST['nom'] ?? '');
-    $email             = trim($_POST['email'] ?? '');
-    $telephone         = trim($_POST['telephone'] ?? '');
-    $motdepasse        = $_POST['motdepasse'] ?? '';
+    $nom = trim($_POST['nom'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $telephone = trim($_POST['telephone'] ?? '');
+    $motdepasse = $_POST['motdepasse'] ?? '';
     $adresse_livraison = trim($_POST['adresse_livraison'] ?? '');
-    $type_compte       = in_array($_POST['type_compte'] ?? 'client', ['client','proprietaire']) ? $_POST['type_compte'] : 'client';
-    $email_fictif      = isset($_POST['email_fictif']) ? 1 : 0; // 1 = fictif (pas de vérif), 0 = réel
+    $type_compte = in_array($_POST['type_compte'] ?? 'client', ['client','proprietaire']) ? $_POST['type_compte'] : 'client';
+    $email_fictif = isset($_POST['email_fictif']) ? 1 : 0; // 1 = fictif (pas de vérif), 0 = réel
     
     // Un propriétaire doit obligatoirement avoir un email réel
     if ($type_compte === 'proprietaire' && $email_fictif) {
       $errors[] = "Les comptes propriétaire nécessitent une adresse email réelle et vérifiable.";
       $email_fictif = 0;
     }
-    if ($nom === '' || $email === '' || $motdepasse === '') {
+    if (!empty($errors)) {
+        // CSRF invalide ou autre erreur == on ne crée rien
+    } elseif ($nom === '' || $email === '' || $motdepasse === '') {
         $errors[] = "Nom, email et mot de passe sont requis.";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $errors[] = "Email invalide.";
@@ -57,11 +59,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Connecter directement l'utilisateur pour éviter la perte du flag nouveau_compte
             // au passage par login.php (le flag doit survivre jusqu'à home.php)
-            $_SESSION['user_id']           = $new_uid;
-            $_SESSION['nom_user']          = $nom;
-            $_SESSION['type_compte']       = $type_compte;
+            $_SESSION['user_id'] = $new_uid;
+            $_SESSION['nom_user'] = $nom;
+            $_SESSION['type_compte'] = $type_compte;
             $_SESSION['adresse_livraison'] = $adresse_livraison;
-            $_SESSION['nouveau_compte']    = true; // déclenchera l'animation de bienvenue dans home.php
+            $_SESSION['nouveau_compte'] = true; // déclenchera l'animation de bienvenue dans home.php
             // Renouveler l'ID de session après inscription/authentification
             if (function_exists('session_regenerate_id')) {
               session_regenerate_id(true);
