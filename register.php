@@ -4,6 +4,7 @@ session_start();
 require_once 'db/config.php';
 require_once 'mail_helper.php';
 require_once __DIR__ . '/csrf_helper.php';
+require_once __DIR__ . '/rate_limit_helper.php';
 
 if (isset($_SESSION["user_id"])) {
     header("Location: home.php");
@@ -33,17 +34,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $errors[] = "Les comptes propriétaire nécessitent une adresse email réelle et vérifiable.";
       $email_fictif = 0;
     }
+    // Champ piège : un humain ne le voit pas, un bot le remplit
+    if (!empty($_POST['site_web'])) {
+      $errors[] = "Inscription refusée.";
+    }
+    // maxlength en HTML se contourne : on revérifie côté serveur
+    if (mb_strlen($nom) > 45) {
+      $errors[] = "Le nom ne doit pas dépasser 45 caractères.";
+    }
+    if (preg_match('~https?://|www\.|[a-z0-9-]+\.(cc|com|net|ru|top|xyz|io)\b~i', $nom)) {
+      $errors[] = "Le nom ne peut pas contenir de lien.";
+    }
     if (!empty($errors)) {
-        // CSRF invalide ou autre erreur == on ne crée rien
+      // CSRF invalide ou autre erreur == on ne crée rien
     } elseif ($nom === '' || $email === '' || $motdepasse === '') {
-        $errors[] = "Nom, email et mot de passe sont requis.";
+      $errors[] = "Nom, email et mot de passe sont requis.";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $errors[] = "Email invalide.";
+      $errors[] = "Email invalide.";
     } else {
-        $stmt = $conn->prepare("SELECT user_id FROM users WHERE email = ?");
-        $stmt->execute([$email]);
+      $stmt = $conn->prepare("SELECT user_id FROM users WHERE email = ?");
+      $stmt->execute([$email]);
         if ($stmt->fetch()) {
             $errors[] = "Un compte avec cet email existe déjà.";
+        } elseif (!($limite = fh_check_rate_limit($conn, crc32($_SERVER['REMOTE_ADDR']) & 0x7FFFFFFF, 'register', 5, 3600))['allowed']) {
+            $errors[] = "Trop d'inscriptions. Réessaie dans " . fh_format_attente($limite['attendre']) . ".";
         } else {
             $hash = password_hash($motdepasse, PASSWORD_DEFAULT);
 
@@ -145,6 +159,9 @@ unset($_SESSION['error_login']);
 
     <form method="post" action="register.php" class="form">
       <?= fh_csrf_field() ?>
+      <div style="position:absolute; left:-9999px;" aria-hidden="true">
+        <input type="text" name="site_web" tabindex="-1" autocomplete="off">
+      </div>
       <input type="text" name="nom" maxlength="45" placeholder="Nom complet (max 45 caractères, espaces compris)" required value="<?= htmlspecialchars($_POST['nom'] ?? '') ?>"><br>
       <input type="email" name="email" placeholder="Email" required value="<?= htmlspecialchars($_POST['email'] ?? '') ?>"><br>
       <input type="text" name="telephone" placeholder="Téléphone (optionnel)" value="<?= htmlspecialchars($_POST['telephone'] ?? '') ?>"><br>
