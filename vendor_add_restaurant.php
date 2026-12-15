@@ -8,12 +8,14 @@ require_once 'musiques_menu_helper.php';
 require_once "csrf_helper.php";
 require_once "auth_helper.php";
 require_once "moderation_helper.php";
+require_once "rate_limit_helper.php";
 
 if (!isset($_SESSION["user_id"]) || ($_SESSION["type_compte"] ?? "") !== "proprietaire") { 
     header("Location: login.php"); exit; 
 }
 $owner_id = (int)$_SESSION["user_id"];
-$msg = "";
+$msg = $_SESSION['msg'] ?? "";
+unset($_SESSION['msg']);
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
   if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
@@ -25,15 +27,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $longitude = $_POST["longitude"] !== "" ? (float)$_POST["longitude"] : null;
     $categorie = trim($_POST["categorie"] ?? "");
     $desc = trim($_POST["description_resto"] ?? "");
-    $plats = $_POST["plats"] ?? [];
+    $plats = is_array($_POST["plats"] ?? null) ? $_POST["plats"] : [];
 
-    if ($nom === "") {
-        $msg = "Nom du restaurant requis.";
+    if ($nom === "" || mb_strlen($nom) > 55) {
+        $msg = "Nom du restaurant requis. | Nom trop long (55 caractères max)";
     } else {
-        // ── Pré-vérification contenu (sans insertion en BDD) ─────────────────
+        // Pré-vérification contenu (sans insertion en BDD)
         $plats_pour_check = [];
         foreach ($plats as $p) {
-            $p_nom_check  = trim($p["nom"] ?? "");
+            if (!is_array($p)) continue;
+            $p_nom_check = trim($p["nom"] ?? "");
             $p_desc_check = trim($p["description"] ?? "");
             if ($p_nom_check !== "") {
                 $plats_pour_check[] = ['nom_plat' => $p_nom_check, 'description_plat' => $p_desc_check];
@@ -47,6 +50,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $msg = "⛔ Ce restaurant (ou un contenu très similaire) a été refusé récemment par un administrateur. Tu ne peux pas le resoumettre pour le moment.";
         } elseif (!$is_admin && $precheck['score'] >= 20) {
             $msg = "⛔ Votre restaurant n'a pas pu être soumis : le contenu ne respecte pas les règles de FoodHub. Veuillez vérifier le nom, la description et les noms de plats.";
+        } elseif (!($limite = fh_check_rate_limit($conn, $owner_id, 'ajout_resto', 3, 3600))['allowed']) {
+            $msg = "Trop de restaurants ajoutés. Réessaie dans " . fh_format_attente($limite['attendre']) . ".";
         } else {
 
         // Insert restaurant
@@ -66,12 +71,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $p_type = in_array($p["type"] ?? "", ["entree", "plat", "accompagnement", "boisson", "dessert", "sauce"])
                       ? $p["type"] : "plat";
 
-            if ($p_nom !== "" && $p_prix > 0) {
-                // Gestion image — nom de champ plat : "plat_image_0", "plat_image_1", etc.
+            if ($p_nom !== "" && mb_strlen($p_nom) <= 100 && $p_prix > 0 && $p_prix <= 9999.99) {
+                // Gestion image - nom de champ plat : "plat_image_0", "plat_image_1", etc.
                 // PHP ne supporte pas les $_FILES multidimensionnels (plats[0][image]),
                 // on utilise donc des noms plats séparés.
             $image_path = null;
-            $file_key   = "plat_image_" . $idx;
+            $file_key = "plat_image_" . $idx;
 
             $uploadRes = fh_handle_uploaded_field($file_key, $upload_dir, 5242880);
             if ($uploadRes['success'] && !empty($uploadRes['results'][0]['success'])) {
@@ -113,7 +118,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             // ne pas bloquer
         }
 
-        $msg = "Restaurant et plats ajoutés ✅ (en attente de validation par l'admin)";
+        $_SESSION['msg'] = "Restaurant et plats ajoutés ✅ (en attente de validation par l'admin)";
+        header('Location: vendor_add_restaurant.php');
+        exit;
         // La vérification automatique est prise en charge par la tâche planifiée (cron alwaysdata)
         // qui exécute auto_verify_restaurant.php toutes les 10 minutes.
 
