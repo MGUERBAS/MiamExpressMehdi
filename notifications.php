@@ -3,6 +3,7 @@ require "db/config.php";
 session_start();
 require_once __DIR__ . '/auth_helper.php';
 require_once __DIR__ . '/moderation_helper.php';
+require_once 'csrf_helper.php';
 
 if (!isset($_SESSION["user_id"])) {
   header("Location: login.php");
@@ -16,6 +17,7 @@ $is_admin = fh_is_admin($conn);
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
   if (isset($_POST["delete_notif_id"])) {
+    if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) { http_response_code(403); exit; }
     $nid = (int) $_POST["delete_notif_id"];
     $conn->prepare("DELETE FROM notifications WHERE id = ? AND user_id = ?")
       ->execute([$nid, $user_id]);
@@ -24,6 +26,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   }
 
   if ($is_admin && isset($_POST["ignorer_signalement_id"])) {
+    if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) { http_response_code(403); exit; }
     $sid = (int) $_POST["ignorer_signalement_id"];
     $conn->prepare("UPDATE messages_admin SET reponse_admin = 'ignoré', lu = 1 WHERE message_id = ? AND type_message = 'signalement'")
       ->execute([$sid]);
@@ -32,6 +35,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   }
 
   if ($is_admin && isset($_POST["verify_id"], $_POST["action"])) {
+    if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) { http_response_code(403); exit; }
     $rid = (int) $_POST["verify_id"];
     $action = $_POST["action"];
     if ($action === "accept") {
@@ -67,25 +71,25 @@ $conn->prepare("UPDATE notifications SET is_read = 1 WHERE user_id = ?")
 // Récupérer les notifications
 $stmt = $conn->prepare("
     SELECT
-        n.id            AS notif_id,
-        n.type          AS notif_type,
-        n.message       AS notif_message,
+        n.id AS notif_id,
+        n.type AS notif_type,
+        n.message AS notif_message,
         n.created_at,
         n.is_read,
         n.restaurant_id,
         n.avis_id,
         n.cadeau_id,
         r.nom_restaurant,
-        a.commentaire   AS avis_commentaire,
-        a.reponse       AS avis_reponse,
-        g.montant       AS cadeau_montant,
-        g.message       AS cadeau_message,
-        exp.nom_user    AS cadeau_expediteur
+        a.commentaire AS avis_commentaire,
+        a.reponse AS avis_reponse,
+        g.montant AS cadeau_montant,
+        g.message AS cadeau_message,
+        exp.nom_user AS cadeau_expediteur
     FROM notifications n
     LEFT JOIN restaurants r ON n.restaurant_id = r.restaurant_id
-    LEFT JOIN avis a        ON n.avis_id        = a.avis_id
-    LEFT JOIN cadeaux g     ON n.cadeau_id      = g.cadeau_id
-    LEFT JOIN users exp     ON g.expediteur_id  = exp.user_id
+    LEFT JOIN avis a ON n.avis_id = a.avis_id
+    LEFT JOIN cadeaux g ON n.cadeau_id = g.cadeau_id
+    LEFT JOIN users exp ON g.expediteur_id = exp.user_id
     WHERE n.user_id = ?
     ORDER BY n.created_at DESC
 ");
@@ -351,6 +355,7 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 <a class="btn" href="<?= $href ?>">👀 Voir</a>
               <?php endif; ?>
               <form method="post" style="margin:0;" onsubmit="return confirm('Supprimer cette notification ?');">
+                <?= fh_csrf_field() ?>
                 <input type="hidden" name="delete_notif_id" value="<?= (int) $n["notif_id"] ?>">
                 <button type="submit" class="btn btn-delete">❌ Supprimer</button>
               </form>
@@ -362,7 +367,7 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
       <p>Aucune notification pour le moment 🍃</p>
     <?php endif; ?>
 
-    <p><a href="<?= isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : 'home.php' ?>" class="back-link">⬅
+    <p><a href="<?= htmlspecialchars(fh_back_url('home.php')) ?>" class="back-link">⬅
         Retour à l'accueil</a></p>
   </main>
 
@@ -405,6 +410,7 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
           echo "<div class='notif-actions'>";
           echo "<form method='post' style='margin:0; display:flex; gap:10px;'>";
+          echo "<?= fh_csrf_field() ?>";
           echo "<input type='hidden' name='verify_id' value='{$rid}'>";
           echo "<button class='btn' name='action' value='accept'>✅ Accepter</button>";
           echo "<button class='btn btn-delete' name='action' value='refuse'>❌ Refuser</button>";
@@ -425,7 +431,7 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
         SELECT message_id, nom, sujet, message, date_envoi, lu
         FROM messages_admin
         WHERE type_message = 'signalement'
-          AND (reponse_admin IS NULL OR reponse_admin = '')
+        AND (reponse_admin IS NULL OR reponse_admin = '')
         ORDER BY lu ASC, date_envoi DESC
     ");
       $sigStmt->execute();
@@ -457,6 +463,7 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
           echo "<a class='btn' href='" . htmlspecialchars($lien_sig) . "' target='_blank' style='background:linear-gradient(135deg,#ff6b6b,#e84393);'>👁️ Voir</a>";
           echo "<a class='btn' href='admin_messages.php' style='background:linear-gradient(135deg,#ff4757,#c0392b);'>⚙️ Gérer</a>";
           echo "<form method='post' style='margin:0;' onsubmit='return confirm(\"Ignorer ce signalement ?\")'>";
+          echo "<?= fh_csrf_field() ?>";
           echo "<input type='hidden' name='ignorer_signalement_id' value='" . (int)$sig['message_id'] . "'>";
           echo "<button type='submit' class='btn' style='background:rgba(180,180,180,0.55);color:#333;font-weight:600;'>✕ Ignorer</button>";          
           echo "</form></div>";
