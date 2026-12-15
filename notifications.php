@@ -410,7 +410,7 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
           echo "<div class='notif-actions'>";
           echo "<form method='post' style='margin:0; display:flex; gap:10px;'>";
-          echo "<?= fh_csrf_field() ?>";
+          echo fh_csrf_field();
           echo "<input type='hidden' name='verify_id' value='{$rid}'>";
           echo "<button class='btn' name='action' value='accept'>✅ Accepter</button>";
           echo "<button class='btn btn-delete' name='action' value='refuse'>❌ Refuser</button>";
@@ -463,7 +463,7 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
           echo "<a class='btn' href='" . htmlspecialchars($lien_sig) . "' target='_blank' style='background:linear-gradient(135deg,#ff6b6b,#e84393);'>👁️ Voir</a>";
           echo "<a class='btn' href='admin_messages.php' style='background:linear-gradient(135deg,#ff4757,#c0392b);'>⚙️ Gérer</a>";
           echo "<form method='post' style='margin:0;' onsubmit='return confirm(\"Ignorer ce signalement ?\")'>";
-          echo "<?= fh_csrf_field() ?>";
+          echo fh_csrf_field();
           echo "<input type='hidden' name='ignorer_signalement_id' value='" . (int)$sig['message_id'] . "'>";
           echo "<button type='submit' class='btn' style='background:rgba(180,180,180,0.55);color:#333;font-weight:600;'>✕ Ignorer</button>";          
           echo "</form></div>";
