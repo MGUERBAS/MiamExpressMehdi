@@ -128,8 +128,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_restaurant']))
     $precheck = fh_verify_restaurant($nom, $desc, $adresse, $categorie, $plats_pour_check);
     $is_admin = fh_is_admin($conn);
 
+    if ($nom === '' || mb_strlen($nom) > 55) {
+        $msg = "Nom invalide (1 à 55 caractères).";
     // si Score > ou = à 20 = refus immédiat, sauf si admin
-    if (!$is_admin && $precheck['score'] >= 20) {
+    } elseif (!$is_admin && $precheck['score'] >= 20) {
         $msg = "⛔ Modification refusée : le contenu ne respecte pas les règles de FoodHub. Vérifiez le nom, la description, les plats ou l'adresse.";
     } else {
         $upd = $conn->prepare("UPDATE restaurants SET nom_restaurant=?, adresse=?, latitude=?, longitude=?, categorie=?, description_resto=?, ouvert=?, musique_menu=?, couleur_vanta=? WHERE restaurant_id=?");
@@ -197,7 +199,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_plat'])) {
     // vérification du contenu du plat avant UPDATE en BDD
     $precheck_plat = fh_check_content($nom . ' ' . $desc);
 
-    if ($precheck_plat['score'] >= 20) {
+    if ($nom === '' || mb_strlen($nom) > 100) {
+        $msg = "Nom invalide (1 à 100 caractères).";
+    } elseif ($prix <= 0 || $prix > 9999.99) {
+        $msg = "Prix invalide (entre 0,01 et 9999,99 €).";
+    } elseif ($precheck_plat['score'] >= 20) {
         $msg = "Plat refusé : le nom ou la description ne respecte pas les règles de FoodHub.";
     } else {
         // Gestion image du plat (sécurisé)
@@ -386,7 +392,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
         </label>
     </div>
 
-        </div>
     <hr>
 
     <!-- musique page menu -->
@@ -416,12 +421,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
         </div>
     </div>
 </form>
-</form>
 
 <hr>
 
 <!-- FORMULAIRE AJOUTER PLAT -->
-<main class="container-add-plat">
+<div class="container-add-plat">
 <h3>Ajouter un plat</h3>
 <form method="post" class="form form-add-plat" enctype="multipart/form-data">
     <input type="hidden" name="restaurant_id" value="<?= (int)$resto['restaurant_id'] ?>">
@@ -450,7 +454,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
     </div>
     <button class="btn" type="submit" style="margin-top: 22px;">Ajouter</button>
 </form>
-</main>
+</div>
 
 <hr>
 
@@ -637,7 +641,8 @@ function previewExistingImage(input, platId) {
         .then(data => {
           if (data.success) {
             cell.classList.remove('editing');
-            cell.innerHTML = newValue.replace(/\n/g, '<br>');
+            cell.textContent = newValue;
+            cell.style.whiteSpace = 'pre-line';
             cell.dataset.original = newValue;
             if (data.flagged) {
               alert('⚠️ Contenu signalé : le restaurant repasse en attente de validation par l\'admin.');
