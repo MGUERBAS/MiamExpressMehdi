@@ -513,7 +513,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
             </button>
         </form>
 
-        <form method="post" style="margin-top:8px;" onsubmit="return confirm('Supprimer le plat « <?= addslashes(htmlspecialchars($p['nom_plat'])) ?> » ? Cette action est irréversible.');">
+        <form method="post" style="margin-top:8px;" onsubmit="return confirm(<?= htmlspecialchars(json_encode('Supprimer le plat « ' . $p['nom_plat'] . ' » ? Cette action est irréversible.'), ENT_QUOTES) ?>);">
             <input type="hidden" name="delete_plat_id" value="<?= (int)$p['plat_id'] ?>">
             <input type="hidden" name="restaurant_id" value="<?= (int)$resto['restaurant_id'] ?>">
           <?= fh_csrf_field() ?>
