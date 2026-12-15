@@ -108,7 +108,7 @@ $favoris = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <?php endif; ?>
 
         <p><a href="restaurants.php" class="back-link">← Retour aux restaurants</a></p>
-        <p><a href="<?= isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : 'home.php' ?>" class="back-link" style="margin-top: 0px;margin-bottom: -20px;">← Retour</a></p>
+        <p><a href="<?= htmlspecialchars(fh_back_url('home.php')) ?>" class="back-link" style="margin-top: 0px;margin-bottom: -20px;">← Retour</a></p>
     </main>
 
     <script src="assets/three.min.js"></script>

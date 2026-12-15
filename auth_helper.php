@@ -80,3 +80,12 @@ function fh_require_admin(?PDO $conn = null): void {
 function fh_current_user_id(): ?int {
     return isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null;
 }
+
+/**
+ * URL de retour sûre : le Referer n'est accepté que s'il vient de notre propre site.
+ */
+function fh_back_url(string $defaut): string {
+    $ref = $_SERVER['HTTP_REFERER'] ?? '';
+    $host = parse_url($ref, PHP_URL_HOST);
+    return ($host && strcasecmp($host, $_SERVER['HTTP_HOST'] ?? '') === 0) ? $ref : $defaut;
+}

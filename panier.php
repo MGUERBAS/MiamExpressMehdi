@@ -306,7 +306,7 @@ $solde_utilisateur = (float)($user['solde'] ?? 0);
     <?php endif; ?>
     <p><a href="restaurants.php">⬅ Continuer à commander</a></p>
     <p><a href="home.php">🏠 Retour à l'accueil</a></p>
-    <p><a href="<?= isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : 'restaurants.php' ?>">⬅ Retour</a></p>
+    <p><a href="<?= htmlspecialchars(fh_back_url('restaurants.php')) ?>">⬅ Retour</a></p>
   </main>
 
 

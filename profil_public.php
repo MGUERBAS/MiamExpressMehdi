@@ -162,7 +162,7 @@ $couleur_vanta = $user['couleur_vanta'] ?? '#dba1b2';
         <p class="notice-icon">🔒</p>
         <p>Cet utilisateur a restreint l'accès à son profil public.</p>
         <?php if ($connected): ?>
-          <p><a href="<?= isset($_SERVER['HTTP_REFERER']) ? htmlspecialchars($_SERVER['HTTP_REFERER']) : 'home.php' ?>" class="back-link">← Retour</a></p>
+          <p><a href="<?= htmlspecialchars(fh_back_url('home.php')) ?>" class="back-link">← Retour</a></p>
         <?php else: ?>
           <p><a href="index.php" class="back-link">← Retour à l'accueil</a></p>
         <?php endif; ?>
@@ -297,7 +297,7 @@ $couleur_vanta = $user['couleur_vanta'] ?? '#dba1b2';
       <?php endif; ?>
 
       <?php if ($connected): ?>
-        <p><a href="<?= isset($_SERVER['HTTP_REFERER']) ? htmlspecialchars($_SERVER['HTTP_REFERER']) : 'home.php' ?>" class="back-link">← Retour</a></p>
+        <p><a href="<?= htmlspecialchars(fh_back_url('home.php')) ?>" class="back-link">← Retour</a></p>
       <?php else: ?>
         <p><a href="index.php" class="back-link">← Retour à l'accueil</a></p>
       <?php endif; ?>

@@ -475,7 +475,7 @@ $type_labels = [
     </div>
 
     <p><a style="margin-bottom: -10px;" href="restaurants.php">⬅ Voir d'autres restaurants</a></p>
-    <p><a href="<?= isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : 'home.php' ?>">⬅ Retour</a></p>
+    <p><a href="<?= htmlspecialchars(fh_back_url('home.php')) ?>">⬅ Retour</a></p>
 
   </main>
 

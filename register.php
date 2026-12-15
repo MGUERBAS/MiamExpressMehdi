@@ -5,6 +5,7 @@ require_once 'db/config.php';
 require_once 'mail_helper.php';
 require_once __DIR__ . '/csrf_helper.php';
 require_once __DIR__ . '/rate_limit_helper.php';
+require_once __DIR__ . '/auth_helper.php';
 
 if (isset($_SESSION["user_id"])) {
     header("Location: home.php");
@@ -199,7 +200,7 @@ unset($_SESSION['error_login']);
     </form>
 
     <p>Déjà inscrit ? <a href="login.php">Connecte-toi</a></p>
-    <p><a href="<?= isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : 'index.php' ?>">Retour</a></p>
+    <p><a href="<?= htmlspecialchars(fh_back_url('index.php')) ?>">Retour</a></p>
   </main>
 
 <script src="assets/three.min.js"></script>

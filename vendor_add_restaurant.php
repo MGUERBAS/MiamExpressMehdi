@@ -163,7 +163,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <button type="submit" class="btn-add">Ajouter le restaurant</button>
 </form>
 
-<p><a style="margin-top: 10px; margin-bottom: 0px;" href="<?= isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : 'home.php' ?>">← Retour</a></p>
+<p><a style="margin-top: 10px; margin-bottom: 0px;" href="<?= htmlspecialchars(fh_back_url('home.php')) ?>">← Retour</a></p>
 </main>
 
 <script>
