@@ -45,7 +45,7 @@ function fh_maintenance_script(): string
 function fh_maintenance_base_path(): string
 {
     $dir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
-    return preg_match('~^(/[A-Za-z0-9._~-]+)*$~', $dir) ? $dir : '';
+    return preg_match('#^(/[A-Za-z0-9._~-]+)*$#', $dir) ? $dir : '';
 }
 
 function fh_maintenance_url(string $fichier): string
