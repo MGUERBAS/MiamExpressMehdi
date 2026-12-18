@@ -9,6 +9,10 @@ require_once __DIR__ . '/csrf_helper.php';
 /* Gestion des modifications via AJAX */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
     header('Content-Type: application/json');
+    if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
+        echo json_encode(['success' => false, 'error' => 'Jeton CSRF invalide']);
+        exit;
+    }
     $id = (int) $_POST['annonce_id'];
     $field = $_POST['field']; // 'titre' ou 'message'
     $value = trim($_POST['value']);
