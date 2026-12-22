@@ -49,9 +49,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header("Location: menu.php?restaurant_id=" . $restaurant_id); exit;
     }
 
-    // Vérifier qu'un avis n'existe pas déjà
-    $chk = $conn->prepare("SELECT COUNT(*) FROM avis WHERE user_id = ? AND restaurant_id = ?");
-    $chk->execute([$uid, $restaurant_id]);
+        // Longueur maximale du commentaire
+    if (mb_strlen($commentaire) > 1000) {
+        $msg_long = "Commentaire trop long (1000 caractères max).";
+        if ($is_ajax) { echo json_encode(['success' => false, 'error' => $msg_long]); exit; }
+        $_SESSION['message'] = $msg_long;
+        header("Location: menu.php?restaurant_id=" . $restaurant_id); exit;
+    }
+
+    // Le restaurant doit exister et être vérifié (même règle que menu.php)
+    $chk = $conn->prepare("SELECT proprietaire_id, nom_restaurant FROM restaurants WHERE restaurant_id = ? AND verified = 1");
+    $chk->execute([$restaurant_id]);
+    $resto = $chk->fetch();
+    if (!$resto) {
+        if ($is_ajax) { echo json_encode(['success' => false, 'error' => 'Restaurant introuvable.']); exit; }
+        header("Location: menu.php?restaurant_id=" . $restaurant_id); exit;
+    }
     
     // Gestion de l'upload d'image (sécurisée)
     $image_path = null;
@@ -70,9 +83,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $new_avis_id = (int)$conn->lastInsertId();
 
     // Notif pour le propriétaire
-    $stmt2 = $conn->prepare("SELECT proprietaire_id, nom_restaurant FROM restaurants WHERE restaurant_id = ?");
-    $stmt2->execute([$restaurant_id]);
-    $resto = $stmt2->fetch();
     if ($resto && $resto['proprietaire_id'] != $uid) {
         $message = "Un utilisateur a commenté dans la page de votre restaurant « {$resto['nom_restaurant']} » ";
         $conn->prepare("INSERT INTO notifications (user_id, type, restaurant_id, avis_id, message) VALUES (?, 'comment', ?, ?, ?)")
