@@ -3,6 +3,7 @@
 session_start();
 require_once 'db/config.php';
 require_once __DIR__ . '/csrf_helper.php';
+require_once __DIR__ . '/rate_limit_helper.php';
 
 header('Content-Type: application/json');
 
@@ -24,10 +25,11 @@ if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
     exit;
 }
 
-$user_id       = (int)$_SESSION['user_id'];
-$avis_id       = (int)($_POST['avis_id']       ?? 0);
+$user_id = (int)$_SESSION['user_id'];
+$avis_id = (int)($_POST['avis_id'] ?? 0);
 $restaurant_id = (int)($_POST['restaurant_id'] ?? 0);
-$raison        = trim($_POST['raison']         ?? '');
+$raison = trim($_POST['raison'] ?? '');
+$raison = mb_substr($raison, 0, 500);
 
 if (!$avis_id || !$restaurant_id) {
     http_response_code(400);
@@ -76,6 +78,14 @@ $stmt_dup = $conn->prepare("
 $stmt_dup->execute(["%[avis_id:{$avis_id}]%", $data['signaleur_nom']]);
 if ($stmt_dup->fetchColumn() > 0) {
     echo json_encode(['success' => false, 'error' => 'Tu as déjà signalé ce commentaire']);
+    exit;
+}
+
+// Anti-flood : max 10 signalements toutes les 10 minutes
+$rl = fh_check_rate_limit($conn, $user_id, 'signaler_avis', 10, 600);
+if (!$rl['allowed']) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'error' => 'Trop de signalements, réessaie dans ' . fh_format_attente($rl['attendre']) . '.']);
     exit;
 }
 
