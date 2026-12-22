@@ -3,6 +3,7 @@
 session_start();
 require_once 'db/config.php';
 require_once __DIR__ . '/csrf_helper.php';
+require_once __DIR__ . '/rate_limit_helper.php';
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
@@ -34,12 +35,25 @@ $eligible_total = 0;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['plat_id']) && !isset($_POST['supprimer_panier_id'])) {
   if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) { header("Location: panier.php"); exit; }
     $plat_id = (int)$_POST['plat_id'];
-    $quantite = max(1, (int)$_POST['quantite']);
+    $quantite = max(1, min(99, (int)$_POST['quantite']));
+
+    // Le plat doit exister et appartenir à un restaurant ouvert et vérifié
+    $stmt = $conn->prepare("
+        SELECT 1 FROM plats pl
+        JOIN restaurants r ON r.restaurant_id = pl.restaurant_id
+        WHERE pl.plat_id = ? AND r.verified = 1 AND r.ouvert = 1
+    ");
+    $stmt->execute([$plat_id]);
+    if (!$stmt->fetchColumn()) {
+        // Code d'erreur : menu.php n'affiche "ajouté" que si la réponse est OK
+        http_response_code(422);
+        exit;
+    }
     $stmt = $conn->prepare("SELECT panier_id, quantite FROM panier WHERE user_id=? AND plat_id=?");
     $stmt->execute([$user_id, $plat_id]);
     $row = $stmt->fetch();
     if ($row) {
-        $new_qte = $row['quantite'] + $quantite;
+        $new_qte = min(99, $row['quantite'] + $quantite);
         $stmt = $conn->prepare("UPDATE panier SET quantite=? WHERE panier_id=?");
         $stmt->execute([$new_qte, $row['panier_id']]);
     } else {
@@ -89,12 +103,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['apply_coupon'])) {
     if (empty($code)) {
         // Ne pas définir d'erreur PHP, elle sera gérée en JS
     } else {
+        // Anti-devinette de codes : max 10 essais par 5 minutes
+        $rl = fh_check_rate_limit($conn, $user_id, 'coupon_essai', 10, 300);
+        
         // Vérifier le coupon
         $stmt = $conn->prepare("SELECT * FROM coupons WHERE code_reduction = ? AND actif = 1");
+        
         $stmt->execute([$code]);
         $coupon = $stmt->fetch(PDO::FETCH_ASSOC);
         
-        if (!$coupon) {
+        if (!$rl['allowed']) {
+            $error = "⏳ Trop d'essais de codes. Réessaie dans " . fh_format_attente($rl['attendre']) . ".";
+        } elseif (!$coupon) {
             $error = "❌ Ce code de réduction n'existe pas.";
         } elseif ($coupon['date_debut'] > date('Y-m-d H:i:s') || $coupon['date_fin'] < date('Y-m-d H:i:s')) {
             $error = "⏰ Ce code de réduction n'est pas valide à cette période.";
