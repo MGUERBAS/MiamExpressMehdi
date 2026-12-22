@@ -4,12 +4,12 @@ session_start();
 require_once 'db/config.php';
 
 if (!isset($_SESSION['user_id'])) {
-    header('Location: login');
+    header('Location: login.php');
     exit;
 }
 
 $uid    = (int)$_SESSION['user_id'];
-$format = $_GET['format'] ?? 'json'; // 'json' ou 'pdf'
+$format = ($_GET['format'] ?? 'json') === 'pdf' ? 'pdf' : 'json'; // 'json' (par défaut) ou 'pdf'
 
 // ── Récupérer toutes les données de l'utilisateur ────────────
 
@@ -22,12 +22,10 @@ $stmt = $conn->prepare("
 ");
 $stmt->execute([$uid]);
 $user = $stmt->fetch();
-if (!$user) { die("Utilisateur introuvable."); }
 if (!$user) {
-    header('Location: login');
+    header('Location: login.php');
     exit;
 }
-
 // Préférences
 $stmt_pref = $conn->prepare("SELECT notif_forum_actif, reduire_animations, profil_prive, updated_at FROM user_preferences WHERE user_id = ?");
 $stmt_pref->execute([$uid]);
@@ -139,9 +137,7 @@ $export = [
 
 $nom_fichier = 'mes_donnees_foodhub_' . date('Ymd_His');
 
-// ════════════════════════════════════════════════════════════
 // FORMAT JSON
-// ════════════════════════════════════════════════════════════
 if ($format === 'json') {
     header('Content-Type: application/json; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $nom_fichier . '.json"');
@@ -150,17 +146,16 @@ if ($format === 'json') {
     exit;
 }
 
-// ════════════════════════════════════════════════════════════
 // FORMAT PDF
-// ════════════════════════════════════════════════════════════
 if ($format === 'pdf') {
     header('Content-Type: text/html; charset=utf-8');
-
-    $nb_commandes   = count($commandes);
-    $nb_avis        = count($avis);
-    $nb_favoris     = count($favoris);
-    $nb_topics      = count($topics);
-    $nb_msgs        = count($forum_messages);
+    header('Cache-Control: no-cache, no-store, must-revalidate');
+            
+    $nb_commandes = count($commandes);
+    $nb_avis = count($avis);
+    $nb_favoris = count($favoris);
+    $nb_topics = count($topics);
+    $nb_msgs = count($forum_messages);
     $nb_restaurants = count($restaurants);
 
     $montant_total_all = array_sum(array_column($commandes, 'montant_total'));
