@@ -5,6 +5,11 @@
 
 require_once __DIR__ . '/mail_helper.php';
 
+/** Suppression refusée pour un compte protégé (user_id = 1 ou dernier administrateur). */
+class FhProtectedAccountException extends Exception {
+
+}
+
 /**
  * Supprime complètement un utilisateur et toutes ses données liées.
  * Envoie un email de confirmation si l'email est réel et vérifié.
@@ -26,6 +31,18 @@ function fh_delete_user(PDO $conn, int $uid, ?string $google_token = null): void
 
         if (!$user) {
             throw new Exception("Utilisateur non trouvé");
+        }
+        
+        // Garde-fous : compte système (propriétaire du contenu transféré) et dernier administrateur
+        if ($uid === 1) {
+            throw new FhProtectedAccountException("Ce compte est protégé et ne peut pas être supprimé.");
+        }
+        if (($user['role'] ?? '') === 'admin') {
+            $stmt = $conn->prepare("SELECT COUNT(*) FROM users WHERE role = 'admin' AND compte_actif = 1 AND user_id != ?");
+            $stmt->execute([$uid]);
+            if ((int)$stmt->fetchColumn() === 0) {
+                throw new FhProtectedAccountException("Impossible de supprimer le dernier compte administrateur.");
+            }
         }
 
         // 2. Supprimer les images de profil
