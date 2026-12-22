@@ -3,6 +3,8 @@
 session_start();
 require_once 'db/config.php';
 require_once __DIR__ . '/csrf_helper.php';
+require_once __DIR__ . '/rate_limit_helper.php';
+
 header('Content-Type: application/json; charset=utf-8');
 
 if (!isset($_POST['avis_id']) || !isset($_POST['type'])) {
@@ -24,6 +26,29 @@ if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
 }
 
 $uid = (int)$_SESSION['user_id'];
+
+
+if ($avis_id <= 0) {
+    echo json_encode(['error' => 'invalid_request']);
+    exit;
+}
+
+// Anti-flood : max 30 votes par minute
+$rl = fh_check_rate_limit($conn, $uid, 'vote_avis', 30, 60);
+if (!$rl['allowed']) {
+    http_response_code(429);
+    echo json_encode(['error' => 'rate_limited', 'message' => "⏳ Tu votes trop vite ! Réessaie dans " . fh_format_attente($rl['attendre']) . "."]);
+    exit;
+}
+
+// Le commentaire doit exister
+$chk = $conn->prepare("SELECT 1 FROM avis WHERE avis_id = ?");
+$chk->execute([$avis_id]);
+if (!$chk->fetchColumn()) {
+    http_response_code(404);
+    echo json_encode(['error' => 'not_found', 'message' => "Ce commentaire n'existe plus."]);
+    exit;
+}
 
 try {
     $conn->beginTransaction();
@@ -84,5 +109,5 @@ try {
     if ($conn->inTransaction()) $conn->rollBack();
     error_log("vote_comment error: " . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['error' => 'server_error', 'message' => $e->getMessage()]);
+    echo json_encode(['error' => 'server_error']);
 }
