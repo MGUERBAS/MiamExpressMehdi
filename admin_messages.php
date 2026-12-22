@@ -7,8 +7,10 @@ require_once __DIR__ . '/auth_helper.php';
 fh_require_admin($conn);
 require_once __DIR__ . '/csrf_helper.php';
 
-$flash_success = '';
-$flash_error = '';
+// Messages flash : lus depuis la session (posés avant la redirection qui suit chaque action)
+$flash_success = $_SESSION['admin_msg_success'] ?? '';
+$flash_error = $_SESSION['admin_msg_error'] ?? '';
+unset($_SESSION['admin_msg_success'], $_SESSION['admin_msg_error']);
 
 /**
  * Extrait l'avis_id et le resto_id encodés dans le sujet d'un signalement.
@@ -98,6 +100,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     }
+}
+
+// Post/Redirect/Get : évite le renvoi de la réponse (email/notification) si on actualise la page
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $_SESSION['admin_msg_success'] = $flash_success;
+    $_SESSION['admin_msg_error'] = $flash_error;
+
+    // On garde les filtres de la page
+    $qs = http_build_query(array_filter(
+        ['type' => $_GET['type'] ?? '', 'statut' => $_GET['statut'] ?? ''],
+        fn($v) => is_string($v) && $v !== ''
+    ));
+    header('Location: admin_messages.php' . ($qs !== '' ? '?' . $qs : ''));
+    exit;
 }
 
 // Filtres
