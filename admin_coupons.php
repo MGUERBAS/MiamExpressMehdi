@@ -8,8 +8,6 @@ require_once __DIR__ . '/csrf_helper.php';
 /* Suppression d'un coupon (POST + CSRF) */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_coupon'])) {
     if (!isset($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
-        $_SESSION['deleted_message'] = false;
-        $_SESSION['created_message'] = false;
         $_SESSION['admin_error'] = 'Jeton CSRF invalide.';
         header("Location: admin_coupons.php");
         exit;
@@ -33,47 +31,79 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Vérification CSRF pour création (si ce n'est pas une suppression déjà gérée)
     if (!isset($_POST['delete_coupon'])) {
         if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
-            $_SESSION['created_message'] = false;
             $_SESSION['admin_error'] = 'Jeton CSRF invalide.';
             header("Location: admin_coupons.php");
             exit;
         }
     }
-    $code = trim($_POST['code']);
-    $type = $_POST['type'];
-    $valeur = $_POST['valeur'];
 
-    $date_debut = $_POST['date_debut'];
-    $date_fin   = $_POST['date_fin'];
+    $code = trim($_POST['code'] ?? '');
+    $type = $_POST['type'] ?? '';
+    $valeur = $_POST['valeur'] ?? '';
 
-    // Correction format datetime-local → MySQL
+    $date_debut = $_POST['date_debut'] ?? '';
+    $date_fin = $_POST['date_fin'] ?? '';
+
+    // Correction format datetime-local = MySQL
     $date_debut = str_replace('T', ' ', $date_debut) . ':00';
-    $date_fin   = str_replace('T', ' ', $date_fin) . ':00';
+    $date_fin = str_replace('T', ' ', $date_fin) . ':00';
 
     $utilisation_max = !empty($_POST['utilisation_max']) ? $_POST['utilisation_max'] : NULL;
-    $restaurant_id   = !empty($_POST['restaurant_id']) ? $_POST['restaurant_id'] : NULL;
+    $restaurant_id = !empty($_POST['restaurant_id']) ? $_POST['restaurant_id'] : NULL;
 
-    $stmt = $conn->prepare("
-        INSERT INTO coupons (code_reduction, type, valeur, date_debut, date_fin, utilisation_max, restaurant_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-    ");
+    // Validation des champs (jamais confiance au client, même côté admin)
+    $dt_debut = DateTime::createFromFormat('Y-m-d H:i:s', $date_debut);
+    $dt_fin = DateTime::createFromFormat('Y-m-d H:i:s', $date_fin);
 
-    try {
-        $stmt->execute([
-            $code, $type, $valeur, $date_debut, $date_fin,
-            $utilisation_max, $restaurant_id
-        ]);
-        // Utiliser une session pour stocker le message
-        $_SESSION['created_message'] = true;
-        header("Location: admin_coupons.php");
-        exit;
-    } catch (PDOException $e) {
-        // Erreur code déjà existant (duplicate entry)
-        if ($e->getCode() == 23000) {
-            $error = "❌ Ce code existe déjà.";
+    if ($code === '' || mb_strlen($code) > 50 || !preg_match('/^[A-Za-z0-9_-]+$/', $code)) {
+        $error = "❌ Code invalide (lettres, chiffres, - et _ uniquement, 50 caractères max).";
+    } elseif (!in_array($type, ['pourcentage', 'montant'], true)) {
+        $error = "❌ Type de réduction invalide.";
+    } elseif (!is_numeric($valeur) || (float)$valeur <= 0 || (float)$valeur > 99999999) {
+        $error = "❌ La valeur doit être un nombre supérieur à 0.";
+    } elseif ($type === 'pourcentage' && (float)$valeur > 100) {
+        $error = "❌ Un pourcentage ne peut pas dépasser 100.";
+    } elseif (!$dt_debut || !$dt_fin) {
+        $error = "❌ Dates invalides.";
+    } elseif ($dt_fin <= $dt_debut) {
+        $error = "❌ La date de fin doit être après la date de début.";
+    } elseif ($utilisation_max !== NULL && (!ctype_digit((string)$utilisation_max) || (int)$utilisation_max < 1 || (int)$utilisation_max > 1000000)) {
+        $error = "❌ Le nombre max d'utilisations doit être un entier positif.";
+    } elseif ($restaurant_id !== NULL) {
+        if (!ctype_digit((string)$restaurant_id)) {
+            $error = "❌ Restaurant invalide.";
         } else {
-            error_log('[admin_coupons] Erreur création coupon: ' . $e->getMessage());
-            $error = "❌ Erreur serveur. Consulte les logs.";
+            $stmt_check = $conn->prepare("SELECT 1 FROM restaurants WHERE restaurant_id = ?");
+            $stmt_check->execute([(int)$restaurant_id]);
+            if (!$stmt_check->fetchColumn()) {
+                $error = "❌ Restaurant introuvable.";
+            }
+        }
+    }
+
+    if ($error === "") {
+        $stmt = $conn->prepare("
+            INSERT INTO coupons (code_reduction, type, valeur, date_debut, date_fin, utilisation_max, restaurant_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ");
+
+        try {
+            $stmt->execute([
+                $code, $type, $valeur, $date_debut, $date_fin,
+                $utilisation_max, $restaurant_id
+            ]);
+            // Utiliser une session pour stocker le message
+            $_SESSION['created_message'] = true;
+            header("Location: admin_coupons.php");
+            exit;
+        } catch (PDOException $e) {
+            // Erreur code déjà existant (duplicate entry)
+            if ($e->getCode() == 23000) {
+                $error = "❌ Ce code existe déjà.";
+            } else {
+                error_log('[admin_coupons] Erreur création coupon: ' . $e->getMessage());
+                $error = "❌ Erreur serveur. Consulte les logs.";
+            }
         }
     }
 }
@@ -111,6 +141,11 @@ if ($error && $_SERVER['REQUEST_METHOD'] !== 'POST') {
 
     <h2 class="admin-title">🎟️ Gestion des coupons</h2>
 
+    <?php if (isset($_SESSION['admin_error'])): ?>
+        <div class="error"><?= htmlspecialchars($_SESSION['admin_error']) ?></div>
+        <?php unset($_SESSION['admin_error']); ?>
+    <?php endif; ?>
+    
     <?php if (isset($_SESSION['created_message'])): ?>
         <div class="success">✅ Coupon créé avec succès !</div>
         <?php unset($_SESSION['created_message']); ?>
