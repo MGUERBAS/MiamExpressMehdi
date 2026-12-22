@@ -146,6 +146,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax']) && isset($_PO
   $topic_id = (int) ($_GET['topic_id'] ?? 0);
   $contenu = trim($_POST['contenu'] ?? '');
 
+  if (mb_strlen($contenu) > 2000) {
+    echo json_encode(['success' => false, 'error' => 'Message trop long (2000 caractères max).']);
+    exit;
+  }
+
   // -- Blocage de republication : ce message a-t-il deja ete supprime par un admin ? --
   if ($contenu !== '' && fh_est_contenu_bloque($conn, $uid, 'forum_message', $contenu)) {
     echo json_encode(['success' => false, 'error' => "⛔ Ce message a été précédemment supprimé par un administrateur pour non-respect des règles. Tu ne peux pas le republier pour le moment."]);
@@ -209,6 +214,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax']) && isset($_PO
 
   // Insérer le message
   $parent_id = isset($_POST['parent_id']) && (int)$_POST['parent_id'] > 0 ? (int)$_POST['parent_id'] : null;
+
+  // Le message parent doit appartenir au même sujet, sinon on ignore la référence
+  if ($parent_id !== null) {
+    $stmt_chk = $conn->prepare("SELECT 1 FROM forum_messages WHERE message_id = ? AND topic_id = ?");
+    $stmt_chk->execute([$parent_id, $topic_id]);
+    if (!$stmt_chk->fetchColumn()) {
+      $parent_id = null;
+    }
+  }
 
   $stmt = $conn->prepare("INSERT INTO forum_messages (topic_id, user_id, contenu, parent_id) VALUES (?, ?, ?, ?)");
   $stmt->execute([$topic_id, $uid, $contenu, $parent_id]);
