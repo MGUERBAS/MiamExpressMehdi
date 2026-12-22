@@ -1018,6 +1018,13 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
         document.getElementById('reply-indicator').style.display = 'none';
     }
 
+    // Bouton ↩ des messages ajoutés en direct (plus de JavaScript dans l'attribut HTML)
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-reply-id]');
+      if (!btn) return;
+      setReplyTarget(btn.dataset.replyId, btn.dataset.replyAuthor, '');
+    });
+
     function truncateWords(text, maxWords = 6) {
       const words = text.trim().split(/\s+/);
       if (words.length <= maxWords) return text;
@@ -1096,7 +1103,7 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
 
       // Bouton reply (jamais sur nos propres messages)
       const replyBtn = (!isOwn && <?php echo json_encode($connected); ?> && !<?php echo json_encode((bool)$topic['verrouille']); ?>)
-          ? `<button type="button" class="btn-reply-tiny btn-action-hover" onclick="setReplyTarget(${message.message_id}, '${escapeHtml(message.nom_user).replace(/'/g,"\\'")}', '${escapeHtml(forumPreviewText(message.contenu, message.images)).substring(0,80).replace(/'/g,"\\'")}')">↩</button>`
+          ? `<button type="button" class="btn-reply-tiny btn-action-hover" data-reply-id="${parseInt(message.message_id, 10)}" data-reply-author="${escapeAttr(message.nom_user)}">↩</button>`
           : '';
 
       // Bouton delete
@@ -1157,6 +1164,13 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
       const div = document.createElement('div');
       div.textContent = text;
       return div.innerHTML;
+    }
+
+    // Échappement pour une valeur placée DANS un attribut HTML (guillemets inclus)
+    function escapeAttr(text) {
+      return String(text ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
     }
 
     // ---- Suppression AJAX (temps réel, sans rechargement) ----
