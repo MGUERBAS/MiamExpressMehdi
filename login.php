@@ -4,6 +4,7 @@ session_start();
 require_once 'db/config.php';
 require_once 'config_recaptcha.php';
 require_once __DIR__ . '/csrf_helper.php';
+require_once __DIR__ . '/rate_limit_helper.php';
 
 if (isset($_SESSION['user_id'])) {
     // un admin déjà connecté est envoyé vers l'administration si une maintenance est en cours(le reste du site est fermé)
@@ -55,7 +56,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_forgot'])) {
     // Réponse identique dans tous les cas (compte inconnu, désactivé, email fictif, non vérifié)
     // pour ne pas révéler quelles adresses existent. Le mail part uniquement si le compte est éligible.
     if ($u && $u['compte_actif'] && !$u['email_fictif'] && $u['email_verifie']) {
-        fh_send_reset_email($conn, (int)$u['user_id'], $u['nom_user'], $email_forgot);
+        // Anti-spam : max 3 mails de réinitialisation par heure et par compte
+        // (si la limite est atteinte, on ne dit rien au client : même réponse dans tous les cas)
+        $rl = fh_check_rate_limit($conn, (int)$u['user_id'], 'reset_password', 3, 3600);
+        if ($rl['allowed']) {
+            fh_send_reset_email($conn, (int)$u['user_id'], $u['nom_user'], $email_forgot);
+        }
     }
     echo json_encode(['success' => true]);
     exit;
