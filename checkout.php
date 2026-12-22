@@ -19,14 +19,25 @@ $mode = in_array($_POST['mode_paiement'] ?? 'carte', ['carte','paypal','livraiso
 
 // Récupérer panier avec restaurant_id
 $stmt = $conn->prepare("
-    SELECT p.plat_id, p.quantite, pl.prix, pl.restaurant_id
+    SELECT p.plat_id, p.quantite, pl.prix, pl.restaurant_id, r.nom_restaurant, r.verified, r.ouvert
     FROM panier p 
     JOIN plats pl ON p.plat_id = pl.plat_id 
+    JOIN restaurants r ON pl.restaurant_id = r.restaurant_id
     WHERE p.user_id = ?
 ");
 $stmt->execute([$uid]);
 $items = $stmt->fetchAll();
 if (empty($items)) { header('Location: panier.php'); exit; }
+
+
+// Refuser la commande si un restaurant du panier est fermé ou non vérifié
+foreach ($items as $it) {
+    if (!(int)$it['verified'] || !(int)$it['ouvert']) {
+        $_SESSION['checkout_error'] = "⚠️ « " . $it['nom_restaurant'] . " » n'est pas disponible pour le moment (fermé ou en cours de vérification). Retire ses plats de ton panier pour commander.";
+        header('Location: panier.php');
+        exit;
+    }
+}
 
 // Calcul total et eligible_total
 $total = 0;
@@ -85,6 +96,11 @@ if (isset($_SESSION['coupon'])) {
     }
 }
 
+// Un coupon sans effet sur ce panier (ex. restaurant absent) ne doit pas être consommé
+if ($discount_amount <= 0) {
+    $coupon_id = null;
+}
+
 $final_total = max(0, $total - $discount_amount);
 
 // Numéro utilisateur pour cette commande
@@ -109,9 +125,17 @@ try {
     }
 
     // Si un coupon a été utilisé, incrémenter son compteur
+    // (la condition dans le WHERE empêche de dépasser utilisation_max si deux commandes arrivent en même temps)
     if ($coupon_id) {
-        $stmt = $conn->prepare("UPDATE coupons SET utilisations = utilisations + 1 WHERE coupon_id = ?");
+        $stmt = $conn->prepare("
+            UPDATE coupons SET utilisations = utilisations + 1
+            WHERE coupon_id = ? AND actif = 1
+              AND (utilisation_max IS NULL OR utilisation_max = 0 OR utilisations < utilisation_max)
+        ");
         $stmt->execute([$coupon_id]);
+        if ($stmt->rowCount() === 0) {
+            throw new Exception('coupon_indisponible');
+        }
     }
 
     // Vider panier
@@ -137,6 +161,12 @@ try {
     
 } catch (Exception $e) {
     $conn->rollBack();
+    if ($e->getMessage() === 'coupon_indisponible') {
+        unset($_SESSION['coupon']);
+        $_SESSION['checkout_error'] = "🚫 Ce code de réduction n'est plus disponible. Il a été retiré de ton panier.";
+        header('Location: panier.php');
+        exit;
+    }
     error_log('[checkout] Erreur création commande: ' . $e->getMessage());
     $_SESSION['checkout_error'] = 'Erreur serveur lors de la création de la commande. Réessaie plus tard.';
     header('Location: panier.php');
