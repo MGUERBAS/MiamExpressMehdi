@@ -139,7 +139,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <button type="button" class="btn btn-small" onclick="hideEditForm(<?= $new_avis_id ?>)">❌ Annuler</button>
     </form>
     <div class="reply-container" id="reply-container-<?= $new_avis_id ?>"></div>
-    <div class="vote-buttons" data-avis-id="<?= $new_avis_id ?>">
+        <div class="vote-buttons" data-avis-id="<?= $new_avis_id ?>"
+        data-csrf-token="<?= htmlspecialchars(fh_csrf_token(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
         <button class="like-btn" type="button" aria-label="Like">👍 <span class="count">0</span></button>
         <button class="dislike-btn" type="button" aria-label="Dislike">👎 <span class="count">0</span></button>
     </div>
