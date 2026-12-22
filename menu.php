@@ -93,34 +93,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // AJAX : réponse propriétaire
     if (isset($_POST['ajax_reply'], $_POST['reply_comment_id'], $_POST['reply_text'])) {
-      if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
-    echo json_encode([
-        'success' => false,
-        'error' => 'Jeton CSRF invalide.'
-    ]); exit; }
         header('Content-Type: application/json; charset=utf-8');
+        if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
+            echo json_encode(['success' => false, 'error' => 'Jeton CSRF invalide.']);
+            exit;
+        }
         $rid_reply = (int)$_POST['reply_comment_id'];
         $reply_text = trim($_POST['reply_text']);
         if ($reply_text === '') {
             echo json_encode(['success' => false, 'error' => 'La réponse est vide.']);
             exit;
         }
-        $stmt = $conn->prepare("
-            UPDATE avis
-            SET reponse = ?
-            WHERE avis_id = ?
-            AND restaurant_id IN (SELECT restaurant_id FROM restaurants WHERE proprietaire_id = ?)
+        if (mb_strlen($reply_text) > 1000) {
+            echo json_encode(['success' => false, 'error' => 'La réponse est trop longue (1000 caractères max).']);
+            exit;
+        }
+        // L'avis doit exister et appartenir à un restaurant du propriétaire connecté
+        $stmt2 = $conn->prepare("
+            SELECT a.user_id, a.restaurant_id, a.reponse
+            FROM avis a
+            JOIN restaurants r ON r.restaurant_id = a.restaurant_id
+            WHERE a.avis_id = ? AND r.proprietaire_id = ?
         ");
-        $stmt->execute([$reply_text, $rid_reply, $uid]);
-        if ($stmt->rowCount() === 0) {
+        $stmt2->execute([$rid_reply, $uid]);
+        $comment = $stmt2->fetch(PDO::FETCH_ASSOC);
+        if (!$comment) {
             echo json_encode(['success' => false, 'error' => 'Non autorisé.']);
             exit;
         }
-        // notif si auteur différent
-        $stmt2 = $conn->prepare("SELECT user_id, restaurant_id FROM avis WHERE avis_id = ?");
-        $stmt2->execute([$rid_reply]);
-        $comment = $stmt2->fetch(PDO::FETCH_ASSOC);
-        if ($comment && $comment['user_id'] != $uid) {
+        $conn->prepare("UPDATE avis SET reponse = ? WHERE avis_id = ?")->execute([$reply_text, $rid_reply]);
+        // notif seulement à la première réponse (pas à chaque modification) et si auteur différent
+        if (empty($comment['reponse']) && $comment['user_id'] != $uid) {
             $conn->prepare("
                 INSERT INTO notifications (user_id, type, restaurant_id, avis_id, message)
                 VALUES (?, 'reply', ?, ?, ?)
