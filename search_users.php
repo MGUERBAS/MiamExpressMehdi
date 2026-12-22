@@ -30,7 +30,9 @@ $stmt = $conn->prepare("
     ORDER BY nom_user ASC
     LIMIT 8
 ");
-$stmt->execute(['%' . $q . '%', $uid]);
+// Échappe les jokers LIKE (% et _) saisis par l'utilisateur
+$q_like = addcslashes($q, '\\%_');
+$stmt->execute(['%' . $q_like . '%', $uid]);
 $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 echo json_encode($results);
