@@ -113,7 +113,9 @@ try {
     ]);
 
 } catch (Exception $e) {
-    $conn->rollBack();
+    if ($conn->inTransaction()) {
+        $conn->rollBack();
+    }
     error_log('[envoyer_cadeau] Erreur: ' . $e->getMessage());
     echo json_encode(['success' => false, 'message' => 'Erreur serveur, réessaie plus tard.']);
 }
