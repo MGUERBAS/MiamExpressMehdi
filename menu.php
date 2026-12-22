@@ -80,7 +80,16 @@ if (isset($_SESSION['user_id'])) {
 
 // Gestion POST (suppression/réponse commentaires)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $uid = (int)$_SESSION['user_id'];
+    // $uid est déjà défini plus haut (0 si non connecté)
+    if ($uid <= 0) {
+        if (isset($_POST['ajax_reply'])) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['success' => false, 'error' => 'Non connecté.']);
+        } else {
+            header('Location: login.php');
+        }
+        exit;
+    }
 
     // AJAX : réponse propriétaire
     if (isset($_POST['ajax_reply'], $_POST['reply_comment_id'], $_POST['reply_text'])) {
