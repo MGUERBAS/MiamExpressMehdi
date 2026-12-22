@@ -39,6 +39,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    // Le compte user_id = 1 est protégé (même règle que l'interface, mais côté serveur)
+    if ($target_user_id === 1) {
+        $_SESSION['admin_error'] = "❌ Ce compte est protégé.";
+        header('Location: admin_users.php');
+        exit;
+    }
+
     // Récupérer les informations de l'utilisateur ciblé
     $stmt_target = $conn->prepare("SELECT user_id, type_compte, role, compte_actif FROM users WHERE user_id = ? LIMIT 1");
     $stmt_target->execute([$target_user_id]);
@@ -97,7 +104,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             header("Location: admin_users.php");
             exit;
-
+        
+        } catch (FhProtectedAccountException $e) {
+            if ($conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            $_SESSION['admin_error'] = "❌ " . $e->getMessage();
+            header("Location: admin_users.php");
+            exit;
         } catch (Exception $e) {
             if ($conn->inTransaction()) {
                     $conn->rollBack();
