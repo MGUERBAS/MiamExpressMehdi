@@ -141,7 +141,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
       }
         $cid = (int)$_POST['delete_comment_id'];
-        $stmt = $conn->prepare("SELECT user_id, restaurant_id FROM avis WHERE avis_id=?");
+        $stmt = $conn->prepare("SELECT user_id, restaurant_id, image_path FROM avis WHERE avis_id=?");
         $stmt->execute([$cid]);
         $comment = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -155,10 +155,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt3->execute([$cid]);
                 $stmt4 = $conn->prepare("DELETE FROM avis WHERE avis_id=?");
                 $stmt4->execute([$cid]);
+                // Supprimer aussi l'image jointe (uniquement dans uploads/avis/)
+                $img = (string)($comment['image_path'] ?? '');
+                if ($img !== '' && strpos($img, 'uploads/avis/') === 0 && strpos($img, '..') === false) {
+                    @unlink(__DIR__ . '/' . $img);
+                }
                 $_SESSION['message'] = "💬 Commentaire supprimé avec succès !";
             }
         }
-        header("Location: menu.php?restaurant_id=".$comment['restaurant_id']);
+        header("Location: menu.php?restaurant_id=".$restaurant_id);
         exit;
     }
 
