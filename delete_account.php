@@ -27,7 +27,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         header("Location: index.php?deleted=1");
         exit;
-
+        
+    } catch (FhProtectedAccountException $e) {
+        $_SESSION['delete_error'] = $e->getMessage();
+        header('Location: profile.php');
+        exit;
     } catch (Exception $e) {
         error_log('[delete_account] Erreur suppression compte ' . $uid . ' : ' . $e->getMessage());
         $_SESSION['delete_error'] = 'Erreur serveur lors de la suppression du compte. Contacte l\'administrateur.';
