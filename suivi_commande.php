@@ -22,9 +22,11 @@ if (isset($_POST['annuler_commande'])) {
 
   $conn->beginTransaction();
   try {
-      $stmtSolde = $conn->prepare("SELECT montant_solde_utilise FROM commandes WHERE commande_id = ? AND user_id = ? AND statut NOT IN ('livree','annulee')");
+      $stmtSolde = $conn->prepare("SELECT montant_solde_utilise, coupon_id FROM commandes WHERE commande_id = ? AND user_id = ? AND statut NOT IN ('livree','annulee')");
       $stmtSolde->execute([$cancel_id, $uid]);
-      $montant_a_rembourser = $stmtSolde->fetchColumn();
+      $cmd_annul = $stmtSolde->fetch();
+      $montant_a_rembourser = $cmd_annul['montant_solde_utilise'] ?? 0;
+      $coupon_a_rendre = $cmd_annul['coupon_id'] ?? null;
 
       $stmt = $conn->prepare("UPDATE commandes SET statut = 'annulee' WHERE commande_id = ? AND user_id = ? AND statut NOT IN ('livree','annulee')");
       $stmt->execute([$cancel_id, $uid]);
@@ -32,6 +34,12 @@ if (isset($_POST['annuler_commande'])) {
       if ($stmt->rowCount() > 0 && $montant_a_rembourser > 0) {
           $conn->prepare("UPDATE users SET solde = solde + ? WHERE user_id = ?")->execute([$montant_a_rembourser, $uid]);
       }
+      
+      // Rendre l'utilisation du coupon (uniquement si CETTE requête a bien annulé la commande)
+      if ($stmt->rowCount() > 0 && $coupon_a_rendre) {
+          $conn->prepare("UPDATE coupons SET utilisations = utilisations - 1 WHERE coupon_id = ? AND utilisations > 0")->execute([$coupon_a_rendre]);
+      }
+      
       $conn->commit();
   } catch (Exception $e) {
       $conn->rollBack();
