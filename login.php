@@ -52,98 +52,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_forgot'])) {
     $stmt->execute([$email_forgot]);
     $u = $stmt->fetch();
 
-    if (!$u || !$u['compte_actif']) {
-        // Réponse volontairement floue pour la sécurité
-        echo json_encode(['success' => true, 'fictif' => false]);
-        exit;
+    // Réponse identique dans tous les cas (compte inconnu, désactivé, email fictif, non vérifié)
+    // pour ne pas révéler quelles adresses existent. Le mail part uniquement si le compte est éligible.
+    if ($u && $u['compte_actif'] && !$u['email_fictif'] && $u['email_verifie']) {
+        fh_send_reset_email($conn, (int)$u['user_id'], $u['nom_user'], $email_forgot);
     }
-
-    if ($u['email_fictif']) {
-      // Compte fictif → autoriser un reset inline MAIS ne PAS renvoyer l'user_id au client
-      // On place l'user_id dans la session pour éviter toute fuite d'identifiants
-      $_SESSION['forgot_fictif_user'] = (int)$u['user_id'];
-      // token optionnel / délai
-      try {
-        $_SESSION['forgot_fictif_token'] = bin2hex(random_bytes(16));
-      } catch (Exception $e) {
-        $_SESSION['forgot_fictif_token'] = bin2hex(openssl_random_pseudo_bytes(16));
-      }
-      $_SESSION['forgot_fictif_expires'] = time() + 600; // valable 10 minutes
-
-      // Réponse volontairement dépouillée (pas d'user_id)
-      echo json_encode(['success' => true, 'fictif' => true]);
-      exit;
-    }
-
-    if (!$u['email_verifie']) {
-        // Email réel mais pas encore vérifié → impossible d'envoyer le reset
-        echo json_encode(['success' => false, 'error' => 'Ton adresse email n\'a pas encore été vérifiée. Consulte ta boîte de réception pour trouver le lien de vérification envoyé lors de l\'inscription.']);
-        exit;
-    }
-
-    // Email réel et vérifié → envoyer le lien de reset
-    $sent = fh_send_reset_email($conn, (int)$u['user_id'], $u['nom_user'], $email_forgot);
-    echo json_encode(['success' => true, 'fictif' => false, 'sent' => $sent]);
+    echo json_encode(['success' => true]);
     exit;
 }
 
 // AJAX : Reset mdp compte fictif (inline)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_reset_fictif'])) {
-  header('Content-Type: application/json; charset=utf-8');
-
-  if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
-    echo json_encode(['success' => false, 'error' => 'Jeton CSRF invalide.']);
-    exit;
-  }
-
-  $new_pass       = $_POST['new_pass']       ?? '';
-  $confirm_pass   = $_POST['confirm_pass']   ?? '';
-
-  // On récupère l'user_id depuis la session (évite d'envoyer l'ID au client)
-  $user_id_reset = isset($_SESSION['forgot_fictif_user']) ? (int)$_SESSION['forgot_fictif_user'] : 0;
-  $expires = isset($_SESSION['forgot_fictif_expires']) ? (int)$_SESSION['forgot_fictif_expires'] : 0;
-
-  if ($user_id_reset <= 0 || $expires < time()) {
-    // Pas de session active pour ce reset
-    echo json_encode(['success' => false, 'error' => 'La session de réinitialisation a expiré ou est invalide. Réeessaie depuis l\'email.']);
-    exit;
-  }
-
-  // Vérifier que le compte existe bien et est fictif
-  $stmt = $conn->prepare("SELECT user_id FROM users WHERE user_id = ? AND email_fictif = 1 AND compte_actif = 1 LIMIT 1");
-  $stmt->execute([$user_id_reset]);
-  if (!$stmt->fetch()) {
-    echo json_encode(['success' => false, 'error' => 'Impossible de réinitialiser ce compte ici.']);
-    exit;
-  }
-
-  if (strlen($new_pass) < 6) {
-    echo json_encode(['success' => false, 'error' => 'Mot de passe trop court (min. 6 caractères).']);
-    exit;
-  }
-  if ($new_pass !== $confirm_pass) {
-    echo json_encode(['success' => false, 'error' => 'Les mots de passe ne correspondent pas.']);
-    exit;
-  }
-
-  $hash = password_hash($new_pass, PASSWORD_DEFAULT);
-  $conn->prepare("UPDATE users SET motdepasse = ? WHERE user_id = ?")->execute([$hash, $user_id_reset]);
-
-  // Nettoyer la session liée au reset fictif
-  unset($_SESSION['forgot_fictif_user'], $_SESSION['forgot_fictif_token'], $_SESSION['forgot_fictif_expires']);
-
-  echo json_encode(['success' => true]);
-  exit;
-}
+// supprimé
 
 // Connexion classique
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['ajax_forgot']) && !isset($_POST['ajax_reset_fictif'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['ajax_forgot'])) {
   if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
     $error = 'Jeton CSRF invalide.';
   }
 
-  $email      = trim($_POST['email']      ?? '');
-  $motdepasse = $_POST['motdepasse']      ?? '';
+  $email = trim($_POST['email'] ?? '');
+  $motdepasse = $_POST['motdepasse'] ?? '';
 
     $limite_tentatives = 5;
 
@@ -295,7 +223,7 @@ unset($_SESSION['success']);
 
       <!-- Étape 1 : saisie email -->
       <div id="forgot-step1">
-        <p class="forgot-info">Saisis l'email associé à ton compte. Selon le type de compte, tu recevras un lien ou pourras modifier ton mot de passe directement ici.</p>
+        <p class="forgot-info">Saisis l'email associé à ton compte. Si un compte vérifié correspond, tu recevras un lien de réinitialisation. Ton compte utilise une adresse fictive ? <a href="contact_admin.php">Contacte l'administrateur</a>.</p>
         <div class="form">
           <input type="email" id="forgot-email" placeholder="Ton adresse email" autocomplete="email">
           <button class="btn btn-forgot-send" id="btn-forgot-send" type="button">Envoyer</button>
@@ -308,25 +236,13 @@ unset($_SESSION['success']);
         <div class="verify-sent-box">
           <div style="font-size:2.5rem;margin-bottom:0.5rem;">📧</div>
           <h3>Email envoyé !</h3>
-          <p>Un lien de réinitialisation a été envoyé à ton adresse email.<br>Vérifie ta boîte de réception et tes spams.</p>
+          <p>Si un compte vérifié correspond à cette adresse, un lien de réinitialisation vient d'être envoyé.<br>Vérifie ta boîte de réception et tes spams.</p>
           <p class="forgot-info">Le lien est valable <strong>1 heure</strong>.</p>
         </div>
       </div>
 
       <!-- Étape 2b : compte fictif → formulaire inline -->
-      <div id="forgot-step2-fictif" style="display:none;">
-        <div id="fictif-reset-msg" class="forgot-msg" style="display:none;"></div>
-          <div class="fictif-reset-box">
-          <div style="font-size:2rem;margin-bottom:0.5rem;">🔑</div>
-          <h3>Modifier ton mot de passe</h3>
-          <p class="forgot-info">Ton compte utilise une adresse fictive. Tu peux modifier ton mot de passe directement ici.</p>
-          <div class="form">
-            <input type="password" id="fictif-new-pass"     placeholder="Nouveau mot de passe (min. 6 caractères)">
-            <input type="password" id="fictif-confirm-pass" placeholder="Confirmer le mot de passe">
-            <button class="btn btn-forgot-send" id="btn-fictif-reset" type="button">Modifier le mot de passe</button>
-          </div>
-        </div>
-      </div>
+      
     </div>
 
     <p>Pas encore de compte ? <a href="register.php">Inscription</a></p>
@@ -362,14 +278,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const forgotSection    = document.getElementById('forgot-section');
   const step1            = document.getElementById('forgot-step1');
   const step2Real        = document.getElementById('forgot-step2-real');
-  const step2Fictif      = document.getElementById('forgot-step2-fictif');
   const emailInput       = document.getElementById('forgot-email');
   const btnSend          = document.getElementById('btn-forgot-send');
   const step1Msg         = document.getElementById('forgot-step1-msg');
-  const fictifNewPass    = document.getElementById('fictif-new-pass');
-  const fictifConfirm    = document.getElementById('fictif-confirm-pass');
-  const btnFictifReset   = document.getElementById('btn-fictif-reset');
-  const fictifMsg        = document.getElementById('fictif-reset-msg');
 
   if (!linkForgot) return;
 
@@ -383,15 +294,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Afficher un message inline dans la zone step1
   function showStep1Msg(text, type = 'error') {
-    step1Msg.innerHTML    = text;
-    step1Msg.className    = 'forgot-msg ' + type;
+    step1Msg.innerHTML = text;
+    step1Msg.className = 'forgot-msg ' + type;
     step1Msg.style.display = 'block';
-  }
-
-  function showFictifMsg(text, type = 'error') {
-    fictifMsg.innerHTML    = text;
-    fictifMsg.className    = 'forgot-msg ' + type;
-    fictifMsg.style.display = 'block';
   }
 
   // Étape 1 : envoyer la demande
@@ -416,23 +321,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!data.success) {
           showStep1Msg(data.error || 'Une erreur est survenue.');
-          btnSend.disabled    = false;
+          btnSend.disabled = false;
           btnSend.textContent = 'Envoyer';
           return;
         }
 
-        if (data.fictif) {
-          // Compte fictif → formulaire inline (le serveur garde l'user_id en session, on ne l'expose pas au client)
-          step1.style.display      = 'none';
-          step2Fictif.style.display = 'block';
-        } else {
-          // Email réel ou compte introuvable → même affichage (sécurité)
-          step1.style.display   = 'none';
-          step2Real.style.display = 'block';
-        }
+        // Réponse identique dans tous les cas (sécurité)
+        step1.style.display = 'none';
+        step2Real.style.display = 'block';
+
       } catch (err) {
         showStep1Msg('Erreur réseau. Réessaie dans un instant.');
-        btnSend.disabled    = false;
+        btnSend.disabled = false;
         btnSend.textContent = 'Envoyer';
       }
     });
@@ -443,48 +343,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Étape 2b : reset mot de passe fictif
-      if (btnFictifReset) {
-    btnFictifReset.addEventListener('click', async () => {
-      const pass    = fictifNewPass.value;
-      const confirm = fictifConfirm.value;
-
-      if (!pass || !confirm) { showFictifMsg('Remplis les deux champs.'); return; }
-      if (pass.length < 6)   { showFictifMsg('Mot de passe trop court (min. 6 caractères).'); return; }
-      if (pass !== confirm)   { showFictifMsg('Les mots de passe ne correspondent pas.'); return; }
-
-      btnFictifReset.disabled    = true;
-      btnFictifReset.textContent = 'Modification…';
-      fictifMsg.style.display    = 'none';
-
-      try {
-        const fd = new FormData();
-        fd.append('ajax_reset_fictif', '1');
-        fd.append('new_pass',       pass);
-        fd.append('confirm_pass',   confirm);
-        const csrfEl2 = document.querySelector('input[name="csrf_token"]');
-        if (csrfEl2) fd.append('csrf_token', csrfEl2.value);
-
-        const resp = await fetch('login.php', { method: 'POST', body: fd });
-        const data = await resp.json();
-
-        if (data.success) {
-          showFictifMsg('✅ Mot de passe modifié ! Tu peux maintenant te connecter.', 'success');
-          fictifNewPass.value    = '';
-          fictifConfirm.value    = '';
-          btnFictifReset.textContent = 'Modifié ✓';
-        } else {
-          showFictifMsg(data.error || 'Une erreur est survenue.');
-          btnFictifReset.disabled    = false;
-          btnFictifReset.textContent = 'Modifier le mot de passe';
-        }
-      } catch (err) {
-        showFictifMsg('Erreur réseau. Réessaie.');
-        btnFictifReset.disabled    = false;
-        btnFictifReset.textContent = 'Modifier le mot de passe';
-      }
-    });
-  }
+  // Étape 2b : reset mot de passe fictif (supprimé pour sécurité)
 });
 </script>
 
