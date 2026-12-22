@@ -346,3 +346,7 @@
   font-weight: 600;
   color: #555;
 }
+a.filter-btn {
+  text-decoration: none;
+  display: inline-block;
+}

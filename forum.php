@@ -64,11 +64,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_topic']) && $c
   }
 }
 
+// Filtre de catégorie (liste blanche, sinon "all")
+$categories_valides = ['restaurants', 'recettes', 'conseils', 'general'];
+$cat = in_array($_GET['cat'] ?? '', $categories_valides, true) ? $_GET['cat'] : 'all';
+$cat_param = ($cat !== 'all') ? '&cat=' . $cat : '';
+
 // Pagination
 $per_page = 15;
 $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
 
-$total_topics_count = (int)$conn->query("SELECT COUNT(*) FROM forum_topics")->fetchColumn();
+if ($cat === 'all') {
+    $total_topics_count = (int)$conn->query("SELECT COUNT(*) FROM forum_topics")->fetchColumn();
+} else {
+    $stmt_count = $conn->prepare("SELECT COUNT(*) FROM forum_topics WHERE categorie = ?");
+    $stmt_count->execute([$cat]);
+    $total_topics_count = (int)$stmt_count->fetchColumn();
+}
 $total_pages = max(1, (int)ceil($total_topics_count / $per_page));
 if ($page > $total_pages) $page = $total_pages;
 $offset = ($page - 1) * $per_page;
@@ -79,11 +90,14 @@ SELECT ft.*, u.nom_user, ft.auteur_supprime,
        (SELECT COUNT(*) FROM forum_messages WHERE topic_id = ft.topic_id) as nb_messages
 FROM forum_topics ft
 LEFT JOIN users u ON ft.user_id = u.user_id
+WHERE (:cat1 = 'all' OR ft.categorie = :cat2)
 ORDER BY ft.epingle DESC, ft.derniere_activite DESC
 LIMIT :limit OFFSET :offset
 ";
 
 $stmt = $conn->prepare($sql);
+$stmt->bindValue(':cat1', $cat, PDO::PARAM_STR);
+$stmt->bindValue(':cat2', $cat, PDO::PARAM_STR);
 $stmt->bindValue(':limit', $per_page, PDO::PARAM_INT);
 $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
 $stmt->execute();
@@ -140,21 +154,21 @@ $stats = $conn->query("
     <?php endif; ?>
     
     <div class="forum-filters">
-      <button class="filter-btn active" data-filter="all">
+      <a href="forum.php" class="filter-btn <?= $cat === 'all' ? 'active' : '' ?>">
         📋 Tous
-      </button>
-      <button class="filter-btn" data-filter="restaurants">
+      </a>
+      <a href="forum.php?cat=restaurants" class="filter-btn <?= $cat === 'restaurants' ? 'active' : '' ?>">
         🍽️ Restaurants
-      </button>
-      <button class="filter-btn" data-filter="recettes">
+      </a>
+      <a href="forum.php?cat=recettes" class="filter-btn <?= $cat === 'recettes' ? 'active' : '' ?>">
         👨‍🍳 Recettes
-      </button>
-      <button class="filter-btn" data-filter="conseils">
+      </a>
+      <a href="forum.php?cat=conseils" class="filter-btn <?= $cat === 'conseils' ? 'active' : '' ?>">
         💡 Conseils
-      </button>
-      <button class="filter-btn" data-filter="general">
+      </a>
+      <a href="forum.php?cat=general" class="filter-btn <?= $cat === 'general' ? 'active' : '' ?>">
         💭 Général
-      </button>
+      </a>
     </div>
     
     <?php if ($connected): ?>
@@ -246,11 +260,11 @@ $stats = $conn->query("
     <?php if ($total_pages > 1): ?>
       <div class="forum-pagination">
         <?php if ($page > 1): ?>
-          <a href="forum.php?page=<?= $page - 1 ?>" class="pagination-btn">‹ Précédent</a>
+          <a href="forum.php?page=<?= $page - 1 ?><?= $cat_param ?>" class="pagination-btn">‹ Précédent</a>
         <?php endif; ?>
         <span class="pagination-info">Page <?= $page ?> / <?= $total_pages ?></span>
         <?php if ($page < $total_pages): ?>
-          <a href="forum.php?page=<?= $page + 1 ?>" class="pagination-btn">Suivant ›</a>
+          <a href="forum.php?page=<?= $page + 1 ?><?= $cat_param ?>" class="pagination-btn">Suivant ›</a>
         <?php endif; ?>
       </div>
       <?php endif; ?>
@@ -284,32 +298,6 @@ $stats = $conn->query("
   }
   
   // Filtrage dynamique sans rechargement
-  document.addEventListener('DOMContentLoaded', () => {
-    const filterBtns = document.querySelectorAll('.filter-btn');
-    const topicCards = document.querySelectorAll('.topic-card');
-    
-    filterBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const filter = btn.dataset.filter;
-        
-        // Mise à jour boutons actifs
-        filterBtns.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        
-        // Filtrage des topics
-        topicCards.forEach(card => {
-          const categorie = card.dataset.categorie;
-          
-          if (filter === 'all' || categorie === filter) {
-            card.style.display = 'flex';
-            card.style.animation = 'fadeIn 0.3s ease';
-          } else {
-            card.style.display = 'none';
-          }
-        });
-      });
-    });
-  });
   </script>
 
 <style>
