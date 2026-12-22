@@ -13,7 +13,7 @@ ErrorDocument 404 /404.php
 
 # ── Sécurité basique ───────────────────────────
 # Bloquer l'accès direct aux fichiers sensibles
-<FilesMatch "(config\.php|\.sql|\.env|\.log)$">
+<FilesMatch "(config\.php|\.sql|\.env|\.log|composer\.json|composer\.lock|\.user\.ini)$">
     Order Allow,Deny
     Deny from all
 </FilesMatch>
