@@ -11,6 +11,15 @@ DefaultLanguage fr
 # ── Page d'erreur personnalisée ────────────────
 ErrorDocument 404 /404.php
 
+# ── URL sans extension : /forum → forum.php ─────
+# Réécriture interne uniquement (pas de redirection) : les liens et formulaires en .php
+# continuent de fonctionner, et les requêtes POST ne sont pas perdues.
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}.php -f
+RewriteRule ^([A-Za-z0-9_-]+)$ $1.php [L]
+
 # ── Sécurité basique ───────────────────────────
 # Bloquer l'accès direct aux fichiers sensibles
 <FilesMatch "(config\.php|\.sql|\.env|\.log|composer\.json|composer\.lock|\.user\.ini)$">
