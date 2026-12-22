@@ -51,10 +51,15 @@ function _fh_site_url(): string
     return rtrim($tunnel, '/');
   $site_url = getenv('SITE_URL');
   if ($site_url && $site_url !== '')
-    return rtrim($site_url, '/');
+  return rtrim($site_url, '/');
   if (isset($_SERVER['HTTP_HOST'])) {
     $proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-    $host = $_SERVER['HTTP_HOST'];
+    $host = strtolower($_SERVER['HTTP_HOST']);
+    // Seuls le site officiel et le localhost de dev sont acceptés : un faux en-tête Host
+    // ne doit pas pouvoir détourner les liens de vérification / réinitialisation
+    if ($host !== 'foodhub-sio.alwaysdata.net' && !preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/', $host)) {
+      return 'https://foodhub-sio.alwaysdata.net';
+    }
     $path = '';
     if (isset($_SERVER['SCRIPT_NAME'])) {
       $path = dirname($_SERVER['SCRIPT_NAME']);
@@ -63,7 +68,7 @@ function _fh_site_url(): string
     }
     return $proto . '://' . $host . $path;
   }
-  return 'https://foodhub-sio.alwaysdata.net/';
+  return 'https://foodhub-sio.alwaysdata.net';
 }
 
 /**
