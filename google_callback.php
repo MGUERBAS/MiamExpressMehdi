@@ -44,6 +44,7 @@ $context = stream_context_create([
         'header'  => "Content-type: application/x-www-form-urlencoded\r\n",
         'method'  => 'POST',
         'content' => http_build_query($token_data),
+        'timeout' => 10,
     ],
 ]);
 
@@ -69,6 +70,7 @@ $info_context = stream_context_create([
     'http' => [
         'header' => "Authorization: Bearer " . $token['access_token'] . "\r\n",
         'method' => 'GET',
+        'timeout' => 10,
     ],
 ]);
 
@@ -91,6 +93,16 @@ $google_photo = $google_user['picture'] ?? null;// URL photo de profil Google si
 // Vérifier que les données essentielles sont présentes
 if (empty($google_id) || empty($google_email)) {
     $_SESSION['error_login'] = "❌ Données Google incomplètes (email manquant).";
+    header('Location: login.php');
+    exit;
+}
+// L'email doit être certifié par Google (v2 : verified_email, v3/OpenID : email_verified)
+$google_email_verifie = filter_var(
+    $google_user['verified_email'] ?? $google_user['email_verified'] ?? false,
+    FILTER_VALIDATE_BOOLEAN
+);
+if (!$google_email_verifie) {
+    $_SESSION['error_login'] = "❌ Ton adresse email Google n'est pas vérifiée. Impossible de te connecter avec ce compte.";
     header('Location: login.php');
     exit;
 }
@@ -139,6 +151,13 @@ try {
             exit;
         }
 
+        // Liaison automatique uniquement si le compte FoodHub a lui aussi une adresse réelle et vérifiée
+        if (empty($existing_by_email['email_verifie']) || !empty($existing_by_email['email_fictif'])) {
+            $_SESSION['error_login'] = "❌ Un compte FoodHub existe déjà avec cette adresse. Connecte-toi avec ton mot de passe, ou contacte l'administrateur pour lier ton compte Google.";
+            header('Location: login.php');
+            exit;
+        }
+
         // Liaison du compte Google : on stocke uniquement google_id et google_photo,
         // le nom FoodHub de l'utilisateur est conservé tel quel
         $conn->prepare("UPDATE users SET google_id = ?, google_photo = ? WHERE user_id = ?")
@@ -161,10 +180,13 @@ try {
 
     // Générer un mot de passe inutilisable (l'utilisateur peut se connectee via Google uniquement (cheh))
     $fake_password = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
+    
+    // nom_user est NOT NULL et limité à 45 caractères
+    $google_name = mb_substr(trim((string)$google_name) !== '' ? trim((string)$google_name) : explode('@', $google_email)[0], 0, 45);
 
     $stmt = $conn->prepare("
-        INSERT INTO users (nom_user, email, motdepasse, type_compte, google_id, google_photo, compte_actif, date_creation)
-        VALUES (?, ?, ?, 'client', ?, ?, 1, NOW())
+        INSERT INTO users (nom_user, email, email_verifie, motdepasse, type_compte, google_id, google_photo, compte_actif, date_creation)
+        VALUES (?, ?, 1, ?, 'client', ?, ?, 1, NOW())
     ");
     $stmt->execute([
         $google_name,
@@ -173,7 +195,7 @@ try {
         $google_id,
         $google_photo,
     ]);
-
+    
     $new_user_id = $conn->lastInsertId();
 
     //recharger le compte qui vient d'etre créé
