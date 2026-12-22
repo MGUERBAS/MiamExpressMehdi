@@ -8,6 +8,8 @@ if (!isset($_SESSION['user_id'])) {
 require_once 'db/config.php';
 require_once __DIR__ . '/csrf_helper.php';
 require_once __DIR__ . '/auth_helper.php';
+require_once __DIR__ . '/rate_limit_helper.php';
+require_once __DIR__ . '/moderation_helper.php';
 
 $connected = isset($_SESSION['user_id']);
 $uid = $connected ? (int)$_SESSION['user_id'] : 0;
@@ -26,8 +28,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_topic']) && $c
     $categorie = in_array($_POST['categorie'] ?? '', ['restaurants', 'recettes', 'conseils', 'general']) 
            ? $_POST['categorie'] : 'general';
         
-    if (empty($titre) || empty($contenu)) {
+    if ($titre === '' || $contenu === '') {
       $error = "Le titre et le message sont requis.";
+    } elseif (mb_strlen($titre) > 100) {
+      $error = "Le titre est trop long (100 caractères max).";
+    } elseif (mb_strlen($contenu) > 5000) {
+      $error = "Le message est trop long (5000 caractères max).";
+    } elseif (!$is_admin && fh_est_contenu_bloque($conn, $uid, 'forum_message', $contenu)) {
+      $error = "⛔ Ce message a été précédemment supprimé par un administrateur pour non-respect des règles. Tu ne peux pas le republier pour le moment.";
+    } elseif (!$is_admin && !($limite = fh_check_rate_limit($conn, $uid, 'forum_topic', 3, 600))['allowed']) {
+      $error = "⏳ Tu crées des sujets trop vite ! Réessaie dans " . fh_format_attente($limite['attendre']) . ".";
     } else {
       try {
         $conn->beginTransaction();
@@ -46,7 +56,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_topic']) && $c
         header("Location: forum_topic.php?topic_id=$topic_id");
         exit;
       } catch (Exception $e) {
-        $conn->rollBack();
+        if ($conn->inTransaction()) $conn->rollBack();
+        error_log('[forum] Erreur création sujet: ' . $e->getMessage());
         $error = "❌ Erreur lors de la création du sujet.";
       }
     }
@@ -224,7 +235,7 @@ $stats = $conn->query("
             
             <div class="topic-stats">
               <div class="stat">
-                <span class="stat-value"><?= $topic['nb_messages'] - 1 ?></span>
+                <span class="stat-value"><?= max(0, $topic['nb_messages'] - 1) ?></span>
                 <span class="stat-label">Réponses</span>
               </div>
             </div>
