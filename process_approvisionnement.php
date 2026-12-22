@@ -3,6 +3,7 @@
 session_start();
 require_once 'db/config.php';
 require_once __DIR__ . '/csrf_helper.php';
+require_once __DIR__ . '/rate_limit_helper.php';
 
 header('Content-Type: application/json');
 
@@ -22,12 +23,12 @@ if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
     exit;
 }
 
-$uid          = (int)$_SESSION['user_id'];
-$montant      = (float)($_POST['montant'] ?? 0);
-$card_number  = $_POST['card_number'] ?? '';
-$card_expiry  = $_POST['card_expiry'] ?? '';
-$card_cvv     = $_POST['card_cvv'] ?? '';
-$card_name    = trim($_POST['card_name'] ?? '');
+$uid = (int)$_SESSION['user_id'];
+$montant = (float)($_POST['montant'] ?? 0);
+$card_number = $_POST['card_number'] ?? '';
+$card_expiry = $_POST['card_expiry'] ?? '';
+$card_cvv = $_POST['card_cvv'] ?? '';
+$card_name = trim($_POST['card_name'] ?? '');
 
 // Validation montant
 if ($montant < 5 || $montant > 500) {
@@ -62,6 +63,13 @@ if (strlen($card_cvv) !== 3 || !ctype_digit($card_cvv)) {
 
 if ($card_name === '') {
     echo json_encode(['success' => false, 'message' => 'Nom du titulaire requis']);
+    exit;
+}
+
+// Anti-abus : max 5 recharges par heure
+$rl = fh_check_rate_limit($conn, $uid, 'approvisionnement', 5, 3600);
+if (!$rl['allowed']) {
+    echo json_encode(['success' => false, 'message' => '⏳ Trop de recharges d\'affilée. Réessaie dans ' . fh_format_attente($rl['attendre']) . '.']);
     exit;
 }
 
