@@ -15,6 +15,11 @@ require_once __DIR__ . '/rate_limit_helper.php';
 $message = '';
 $error = '';
 
+// Email du compte connecté (sert à identifier l'expéditeur, jamais celui saisi dans le formulaire)
+$stmt_me = $conn->prepare("SELECT email FROM users WHERE user_id = ?");
+$stmt_me->execute([(int)$_SESSION['user_id']]);
+$mon_email = trim((string)$stmt_me->fetchColumn());
+
 // Traitement du formulaire
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Vérification CSRF en tête
@@ -27,10 +32,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = "⏳ Tu as déjà envoyé un message récemment. Merci de patienter " . fh_format_attente($rl['attendre']) . " avant d'en renvoyer un.";
     } else {
     $nom = trim($_POST['nom'] ?? '');
-    $email = trim($_POST['email'] ?? '');
+    $email = $mon_email; // email du compte connecté
     $sujet = trim($_POST['sujet'] ?? '');
     $contenu = trim($_POST['message'] ?? '');
-    $type_message = $_POST['type_message'] ?? 'general';
+    $types_ok = ['general', 'compte', 'signalement', 'technique', 'suggestion', 'autre'];
+    $type_message = in_array($_POST['type_message'] ?? '', $types_ok, true) ? $_POST['type_message'] : 'general';
     $contact_method = $_POST['contact_method'] ?? 'foodhub'; // 'foodhub' ou 'email'
 
     // Validation
@@ -38,6 +44,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = "Tous les champs sont requis.";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = "Email invalide.";
+    } elseif (mb_strlen($nom) > 45 || mb_strlen($sujet) > 200) {
+        $error = "Nom (45 caractères max) ou sujet (200 caractères max) trop long.";
+    } elseif (mb_strlen($contenu) > 5000) {
+        $error = "Le message est trop long (5000 caractères max).";
     } elseif (strlen($contenu) < 10) {
         $error = "Le message doit contenir au moins 10 caractères.";
     } else {
@@ -232,12 +242,11 @@ if (isset($_SESSION['contact_success'])) {
 
                     <div class="form-group">
                         <label for="email">Email *</label>
-                        <input type="email" id="email" name="email" required
-                            value="<?= htmlspecialchars($_POST['email'] ?? '') ?>"
+                        <input type="email" id="email" name="email" required readonly
+                            value="<?= htmlspecialchars($mon_email) ?>"
                             placeholder="votre.email@exemple.com">
                         <small style="color:#888;font-size:0.8rem;margin-top:0.3rem;display:block;">
-                            Votre email n'est utilisé que pour que l'administrateur puisse vous identifier et vous
-                            répondre.
+                            Email de ton compte FoodHub : il permet à l'administrateur de t'identifier et de te répondre.
                         </small>
                     </div>
 
