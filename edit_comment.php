@@ -29,15 +29,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ' . ($restaurant_id > 0 ? "menu.php?restaurant_id=$restaurant_id" : 'restaurants.php'));
         exit;
     }
-    $comment_id    = (int)($_POST['comment_id']    ?? 0);
+    $comment_id = (int)($_POST['comment_id'] ?? 0);
     $restaurant_id = (int)($_POST['restaurant_id'] ?? 0);
-    $new_comment   = trim($_POST['new_comment']    ?? '');
+    $new_comment = trim($_POST['new_comment'] ?? '');
 
     if ($is_ajax) { header('Content-Type: application/json; charset=utf-8'); }
 
     if ($new_comment === '') {
         if ($is_ajax) { echo json_encode(['success' => false, 'error' => 'Le commentaire est vide.']); exit; }
         $_SESSION['message'] = "⚠️ Ton commentaire est vide.";
+        header("Location: " . ($restaurant_id > 0 ? "menu.php?restaurant_id=$restaurant_id" : "restaurants.php")); exit;
+    }
+
+    if (mb_strlen($new_comment) > 1000) {
+        if ($is_ajax) { echo json_encode(['success' => false, 'error' => 'Le commentaire est trop long (1000 caractères max).']); exit; }
+        $_SESSION['message'] = "⚠️ Ton commentaire est trop long (1000 caractères max).";
         header("Location: " . ($restaurant_id > 0 ? "menu.php?restaurant_id=$restaurant_id" : "restaurants.php")); exit;
     }
 
