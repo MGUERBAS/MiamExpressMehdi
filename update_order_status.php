@@ -30,7 +30,7 @@ $uid = (int)$_SESSION['user_id'];
 
 // Récupérer la commande avec son propriétaire de restaurant
 $stmt = $conn->prepare("
-    SELECT c.statut, c.user_id AS client_id, r.proprietaire_id
+    SELECT c.statut, c.user_id AS client_id, c.mode_paiement
     FROM commandes c
     JOIN commande_plats cp ON cp.commande_id = c.commande_id
     JOIN plats p ON p.plat_id = cp.plat_id
@@ -49,8 +49,16 @@ if (!$cmd) {
 // Seul le propriétaire du restaurant OU l'admin peuvent faire avancer une commande
 // Le client lui-même ne peut PAS avancer sa propre commande (il peut juste l'annuler via suivi_commande.php)
 $is_admin = fh_is_admin($conn);
-$is_proprio = ($uid === (int)$cmd['proprietaire_id']);
-
+// Propriétaire d'au moins un restaurant présent dans la commande
+$stmt = $conn->prepare("
+    SELECT COUNT(*)
+    FROM commande_plats cp
+    JOIN plats p ON p.plat_id = cp.plat_id
+    JOIN restaurants r ON r.restaurant_id = p.restaurant_id
+    WHERE cp.commande_id = ? AND r.proprietaire_id = ?
+");
+$stmt->execute([$commande_id, $uid]);
+$is_proprio = ((int)$stmt->fetchColumn() > 0);
 if (!$is_admin && !$is_proprio) {
     http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'Non autorisé.']);
@@ -65,10 +73,23 @@ $nextStatus = [
 ];
 
 $current = $cmd['statut'];
+
+// Une commande "en_attente" par carte/PayPal n'est pas encore payée :
+// seul paiement_simule.php peut la faire avancer (le paiement à la livraison, lui, est autorisé)
+if ($current === 'en_attente' && $cmd['mode_paiement'] !== 'livraison') {
+    echo json_encode(['success' => false, 'message' => 'Cette commande n\'a pas encore été payée.']);
+    exit;
+}
+
 if (isset($nextStatus[$current])) {
     $newStatus = $nextStatus[$current];
-    $stmt = $conn->prepare("UPDATE commandes SET statut = ? WHERE commande_id = ?");
-    $stmt->execute([$newStatus, $commande_id]);
+    // AND statut = ? : n'écrase pas un changement simultané (annulation du client, double clic)
+    $stmt = $conn->prepare("UPDATE commandes SET statut = ? WHERE commande_id = ? AND statut = ?");
+    $stmt->execute([$newStatus, $commande_id, $current]);
+    if ($stmt->rowCount() === 0) {
+        echo json_encode(['success' => false, 'message' => 'Le statut de la commande a changé entre-temps.']);
+        exit;
+    }
     echo json_encode(['success' => true, 'newStatus' => $newStatus]);
     exit;
 }
