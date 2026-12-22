@@ -95,7 +95,7 @@ try {
     $cadeau_id = $conn->lastInsertId();
 
     // Notifier le destinataire
-    $notif_msg = htmlspecialchars($expediteur['nom_user']) . " t'a envoyé un cadeau de " . number_format($montant, 2) . " € !";
+    $notif_msg = $expediteur['nom_user'] . " t'a envoyé un cadeau de " . number_format($montant, 2) . " € !";
     $conn->prepare("
         INSERT INTO notifications (user_id, type, restaurant_id, avis_id, cadeau_id, message, is_read, created_at)
         VALUES (?, 'cadeau', NULL, NULL, ?, ?, 0, NOW())
