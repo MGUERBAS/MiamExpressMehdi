@@ -219,7 +219,6 @@ $couleur_vanta = $user['couleur_vanta'] ?? '#dba1b2';
               <?php else: ?>
                 🕐 <?= temps_ecoule($user['derniere_connexion']) ?>
               <?php endif; ?>
-              </span>
             </span>
           </div>
         </div>
