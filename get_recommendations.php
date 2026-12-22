@@ -45,11 +45,15 @@ $sql = "
         p2.prix,
         COUNT(*) as frequency,
         ROUND((COUNT(*) * 100.0 / (
-            SELECT COUNT(DISTINCT cp1.commande_id) 
-            FROM commande_plats cp1 
-            WHERE cp1.plat_id = ?
+            SELECT COUNT(DISTINCT cp0.commande_id) 
+            FROM commande_plats cp0
+            JOIN commandes c0 ON c0.commande_id = cp0.commande_id
+                             AND c0.statut IN ('en_preparation', 'en_livraison', 'livree')
+            WHERE cp0.plat_id = ?
         )), 0) as percentage
     FROM commande_plats cp1
+    JOIN commandes c ON c.commande_id = cp1.commande_id
+                    AND c.statut IN ('en_preparation', 'en_livraison', 'livree')
     JOIN commande_plats cp2 ON cp1.commande_id = cp2.commande_id
     JOIN plats p2 ON cp2.plat_id = p2.plat_id
     WHERE cp1.plat_id = ?
