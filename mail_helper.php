@@ -167,7 +167,7 @@ HTML;
     $mail->send();
     return true;
   } catch (Exception $e) {
-    error_log('[FoodHub mail_helper] verify mail error: ' . $mail->ErrorInfo);
+      error_log('[FoodHub mail_helper] verify mail error: ' . $e->getMessage());
     return false;
   }
 }
