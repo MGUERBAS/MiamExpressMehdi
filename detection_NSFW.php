@@ -338,8 +338,7 @@ function fh_check_content(string $text): array
         $found_in_text    = fh_word_in_text($word_norm, $normalized);
         // Chercher dans la version compactée (mots collés)
         $found_in_compact = fh_word_in_text($word_norm, $compact) ||
-                            (mb_strlen($word_norm) >= 5 && mb_strpos($compact, fh_compact($word_norm)) !== false);
-
+                            (mb_strlen($word_norm) >= 6 && mb_strpos($compact, fh_compact($word_norm)) !== false);
         if (!$found_in_text && !$found_in_compact) {
             continue;
         }
