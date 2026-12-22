@@ -107,7 +107,7 @@ $dernieresCommandes = $stmt->fetchAll();
             INSERT INTO sessions_actives (session_id, user_id, derniere_activite)
             VALUES (?, ?, NOW())
             ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), derniere_activite = NOW()
-        ")->execute([session_id(), (int)$_SESSION['user_id']]);
+        ")->execute([hash('sha256', session_id()), (int)$_SESSION['user_id']]);
     
         // Nettoyage 1 fois sur 10
         if (rand(1, 10) === 1) {
