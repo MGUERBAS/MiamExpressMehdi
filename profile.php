@@ -197,7 +197,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($errors)) {
             if ($new_pass !== '') {
                 $hash = password_hash($new_pass, PASSWORD_DEFAULT);
-                $conn->prepare("UPDATE users SET nom_user=?, telephone=?, adresse_livraison=?, description_profil=?, photo_profil=?, couleur_vanta=?, motdepasse=? WHERE user_id=?")
+                $conn->prepare("UPDATE users SET nom_user=?, telephone=?, adresse_livraison=?, description_profil=?, photo_profil=?, couleur_vanta=?, motdepasse=?, session_version = session_version + 1 WHERE user_id=?")
                      ->execute([$nom, $tel, $adresse, $description, $photo_path, $couleur_vanta_form, $hash, $uid]);
             } else {
                 $conn->prepare("UPDATE users SET nom_user=?, telephone=?, adresse_livraison=?, description_profil=?, photo_profil=?, couleur_vanta=? WHERE user_id=?")
@@ -213,6 +213,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Rafraîchir
             $stmt->execute([$uid]);
             $user = $stmt->fetch();
+            // Cet appareil suit la nouvelle version ; les autres sessions seront déconnectées
+            $_SESSION['session_version'] = (int)($user['session_version'] ?? 0);
 
             if ($is_ajax_save) {
                 header('Content-Type: application/json; charset=utf-8');
