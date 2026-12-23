@@ -83,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_change_email']))
     $new_email = trim($_POST['new_email']    ?? '');
     $is_fictif = (int)($_POST['is_fictif']   ?? 0);
 
-    if (!filter_var($new_email, FILTER_VALIDATE_EMAIL)) {
+    if (mb_strlen($new_email) > 100 || !filter_var($new_email, FILTER_VALIDATE_EMAIL)) {
         echo json_encode(['success' => false, 'error' => 'Email invalide.']);
         exit;
     }
