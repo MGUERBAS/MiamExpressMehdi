@@ -33,6 +33,11 @@ try {
         FROM restaurants
         WHERE verified = 0
           AND created_at <= (NOW() - INTERVAL 10 MINUTE)
+          AND NOT EXISTS (
+              SELECT 1 FROM commande_plats cp
+              JOIN plats p ON p.plat_id = cp.plat_id
+              WHERE p.restaurant_id = restaurants.restaurant_id
+          )
         ORDER BY created_at ASC
     ");
     $stmt->execute();
