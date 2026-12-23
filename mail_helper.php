@@ -148,7 +148,7 @@ function fh_send_verify_email(PDO $conn, int $user_id, string $nom, string $emai
       <tr>
         <td style="background:#f9f9f9;padding:18px 40px;text-align:center;border-top:1px solid #eee;">
           <p style="margin:0;color:#aaa;font-size:0.8rem;">© FoodHub</p>
-          <p style="margin:6px 0 0;color:#ccc;font-size:0.72rem;font-style:italic;"><?php echo _FH_SLOGAN; ?></p>
+
         </td>
       </tr>
     </table>
@@ -308,7 +308,7 @@ function fh_send_account_deletion_email(string $nom, string $email): bool
       <tr>
         <td style="background:#f9f9f9;padding:18px 40px;text-align:center;border-top:1px solid #eee;">
           <p style="margin:0;color:#aaa;font-size:0.8rem;">© FoodHub</p>
-          <p style="margin:6px 0 0;color:#ccc;font-size:0.72rem;font-style:italic;"><?php echo _FH_SLOGAN; ?></p>
+
         </td>
       </tr>
     </table>
@@ -425,7 +425,7 @@ function fh_send_contact_to_admin_email(
       <tr>
         <td style="background:#f9f9f9;padding:18px 40px;text-align:center;border-top:1px solid #eee;">
           <p style="margin:0;color:#aaa;font-size:0.8rem;">© FoodHub - Message automatique</p>
-          <p style="margin:6px 0 0;color:#ccc;font-size:0.72rem;font-style:italic;"><?php echo _FH_SLOGAN; ?></p>
+
         </td>
       </tr>
     </table>
@@ -509,7 +509,7 @@ function fh_send_admin_reply_email(
       <tr>
         <td style="background:#f9f9f9;padding:18px 40px;text-align:center;border-top:1px solid #eee;">
           <p style="margin:0;color:#aaa;font-size:0.8rem;">© FoodHub — Réponse automatique</p>
-          <p style="margin:6px 0 0;color:#ccc;font-size:0.72rem;font-style:italic;"><?php echo _FH_SLOGAN; ?></p>
+
         </td>
       </tr>
     </table>
