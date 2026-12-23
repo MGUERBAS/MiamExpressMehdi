@@ -422,7 +422,8 @@ CREATE TABLE `plats` (
   `prix` decimal(6,2) NOT NULL,
   `image_path` varchar(512) DEFAULT NULL,
   `description_plat` text DEFAULT NULL,
-  `type_plat` enum('entree','plat','accompagnement','boisson','dessert','sauce') DEFAULT 'plat'
+  `type_plat` enum('entree','plat','accompagnement','boisson','dessert','sauce') DEFAULT 'plat',
+  `disponible` tinyint(1) NOT NULL DEFAULT 1 COMMENT 'Plat commandable (1) ou temporairement indisponible (0)'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
