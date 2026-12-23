@@ -118,7 +118,7 @@ $stmt = $conn->prepare("
   LEFT JOIN users u ON r.proprietaire_id = u.user_id
   WHERE r.verified = 1
   GROUP BY r.restaurant_id
-  HAVING note_moyenne >= 3 OR note_moyenne IS NULL
+  HAVING note_moyenne >= 3.5 OR note_moyenne IS NULL
   ORDER BY note_moyenne DESC, nb_avis DESC
   LIMIT 6
 ");
