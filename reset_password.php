@@ -60,7 +60,7 @@ if ($status === 'form' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $status = 'expired';
       } else {
         $hash = password_hash($new_pass, PASSWORD_DEFAULT);
-        $conn->prepare("UPDATE users SET motdepasse = ? WHERE user_id = ?")->execute([$hash, $row['user_id']]);
+        $conn->prepare("UPDATE users SET motdepasse = ?, session_version = session_version + 1 WHERE user_id = ?")->execute([$hash, $row['user_id']]);
         $status = 'success';
       }
     }
