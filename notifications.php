@@ -365,7 +365,7 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <div class="notif-actions">
               <?php if ($n["notif_type"] === "cadeau"): ?>
                 <a class="btn" href="approvisionnement.php" style="background:linear-gradient(135deg,#4CAF50,#66bb6a);">💰 Voir mon solde</a>
-              <?php elseif (!empty($n["restaurant_id"])):
+              <?php elseif (!empty($n["restaurant_id"]) && $n["nom_restaurant"] !== null):
                 $href = "menu.php?restaurant_id=" . (int) $n["restaurant_id"];
                 if (!empty($n["avis_id"]))
                   $href .= "#comment-" . (int) $n["avis_id"];
