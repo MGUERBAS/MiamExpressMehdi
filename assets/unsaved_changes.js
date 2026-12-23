@@ -86,8 +86,10 @@
             return el.name + (el.type === 'radio' ? ':' + el.value : '');
         }
 
+        // form.elements inclut aussi les champs placés hors du <form> mais rattachés via form="id"
         function getFields() {
-            return Array.from(form.querySelectorAll('input, textarea, select')).filter(el => {
+            return Array.from(form.elements).filter(el => {
+                if (!el.matches('input, textarea, select')) return false;
                 if (!el.name) return false;
                 if (el.type === 'hidden') return false;
                 if (el.type === 'submit' || el.type === 'button') return false;
@@ -122,7 +124,7 @@
 
         // Un fichier a été sélectionné : on garde une soumission classique.
         function hasPendingFileUpload() {
-            return Array.from(form.querySelectorAll('input[type="file"]'))
+            return Array.from(form.elements).filter(el => el.type === 'file')
                 .some(el => el.files && el.files.length > 0);
         }
 
@@ -213,8 +215,9 @@
             btnSave.onclick = handleSave;
         }
 
-        form.addEventListener('input', () => { bindBarActions(); refresh(); });
-        form.addEventListener('change', () => { bindBarActions(); refresh(); });
+        // Écoute au niveau du document pour capter aussi les champs rattachés hors du <form>
+        document.addEventListener('input', (e) => { if (e.target.form === form) { bindBarActions(); refresh(); } });
+        document.addEventListener('change', (e) => { if (e.target.form === form) { bindBarActions(); refresh(); } });
 
         takeSnapshot();
 
