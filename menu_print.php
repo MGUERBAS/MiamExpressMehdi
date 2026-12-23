@@ -265,6 +265,21 @@ $rating = $stmt->fetch();
 
     .plat-row:last-child { border-bottom: none; }
 
+    /* Plat temporairement indisponible : grisé avec mention */
+    .plat-row.plat-indisponible { opacity: 0.5; }
+    .badge-indispo {
+      display: inline-block;
+      margin-left: 0.5rem;
+      padding: 0.05rem 0.5rem;
+      border-radius: 8px;
+      background: rgba(158, 158, 158, 0.3);
+      color: #555;
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-style: normal;
+      vertical-align: middle;
+    }
+
     .plat-left { flex: 1; min-width: 0; }
 
     .plat-nom {
@@ -398,9 +413,12 @@ $rating = $stmt->fetch();
             <?= $type_icons[$type] ?? '' ?>&nbsp;<?= $type_labels[$type] ?? ucfirst($type) ?>
           </h2>
           <?php foreach ($items as $p): ?>
-            <div class="plat-row">
+            <div class="plat-row<?= ($p['disponible'] ?? 1) ? '' : ' plat-indisponible' ?>">
               <div class="plat-left">
-                <div class="plat-nom"><?= htmlspecialchars($p['nom_plat']) ?></div>
+                <div class="plat-nom">
+                  <?= htmlspecialchars($p['nom_plat']) ?>
+                  <?php if (!($p['disponible'] ?? 1)): ?><span class="badge-indispo">Indisponible</span><?php endif; ?>
+                </div>
                 <?php if (!empty($p['description_plat'])): ?>
                   <div class="plat-desc"><?= htmlspecialchars($p['description_plat']) ?></div>
                 <?php endif; ?>
