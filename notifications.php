@@ -35,26 +35,35 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   }
 
   if ($is_admin && isset($_POST["verify_id"], $_POST["action"])) {
-    if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) { http_response_code(403); exit; }
     $rid = (int) $_POST["verify_id"];
     $action = $_POST["action"];
-    if ($action === "accept") {
+
+    // Seuls les restaurants EN ATTENTE peuvent être acceptés ou refusés ici
+    // (évite de supprimer un restaurant déjà validé si la page était périmée)
+    $stmtResto = $conn->prepare("SELECT proprietaire_id, nom_restaurant, description_resto FROM restaurants WHERE restaurant_id = ? AND verified = 0");
+    $stmtResto->execute([$rid]);
+    $restoRefuse = $stmtResto->fetch(PDO::FETCH_ASSOC);
+
+    if ($restoRefuse && $action === "accept") {
       $conn->prepare("UPDATE restaurants SET verified = 1 WHERE restaurant_id = ?")
         ->execute([$rid]);
       $stmtLog = $conn->prepare("INSERT INTO admin_actions (admin_id, target_user_id, target_type, target_id, action_type, raison) VALUES (?, ?, ?, ?, ?, ?)");
       $stmtLog->execute([(int)$_SESSION['user_id'], 0, 'restaurant', $rid, 'activer', 'Validation du restaurant']);
-    } elseif ($action === "refuse") {
-      $stmtResto = $conn->prepare("SELECT proprietaire_id, nom_restaurant, description_resto FROM restaurants WHERE restaurant_id = ?");
-      $stmtResto->execute([$rid]);
-      $restoRefuse = $stmtResto->fetch(PDO::FETCH_ASSOC);
-
-      $conn->prepare("DELETE FROM plats WHERE restaurant_id = ?")->execute([$rid]);
-      $conn->prepare("DELETE FROM restaurants WHERE restaurant_id = ?")->execute([$rid]);
-
-      if ($restoRefuse) {
-          $contenu_resto = $restoRefuse['nom_restaurant'] . ' ' . $restoRefuse['description_resto'];
-          fh_bloquer_contenu($conn, (int)$restoRefuse['proprietaire_id'], 'restaurant', $contenu_resto, 'Restaurant refusé par un administrateur');
+    } elseif ($restoRefuse && $action === "refuse") {
+      try {
+        $conn->beginTransaction();
+        $conn->prepare("DELETE FROM plats WHERE restaurant_id = ?")->execute([$rid]);
+        $conn->prepare("DELETE FROM restaurants WHERE restaurant_id = ?")->execute([$rid]);
+        $conn->commit();
+      } catch (Exception $e) {
+        if ($conn->inTransaction()) { $conn->rollBack(); }
+        error_log('[notifications] refus restaurant #' . $rid . ' : ' . $e->getMessage());
+        header("Location: notifications.php");
+        exit();
       }
+
+      $contenu_resto = $restoRefuse['nom_restaurant'] . ' ' . $restoRefuse['description_resto'];
+      fh_bloquer_contenu($conn, (int)$restoRefuse['proprietaire_id'], 'restaurant', $contenu_resto, 'Restaurant refusé par un administrateur');
 
       $stmtLog = $conn->prepare("INSERT INTO admin_actions (admin_id, target_user_id, target_type, target_id, action_type, raison) VALUES (?, ?, ?, ?, ?, ?)");
       $stmtLog->execute([(int)$_SESSION['user_id'], 0, 'restaurant', $rid, 'supprimer', 'Refus de vérification / suppression de restaurant']);
