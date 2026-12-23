@@ -58,15 +58,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         header("Location: notifications.php");
         exit();
       }
-      try {
-        $conn->beginTransaction();
-        $conn->prepare("DELETE FROM plats WHERE restaurant_id = ?")->execute([$rid]);
-        $conn->prepare("DELETE FROM restaurants WHERE restaurant_id = ?")->execute([$rid]);
-        $conn->prepare("UPDATE notifications SET restaurant_id = NULL WHERE restaurant_id = ?")->execute([$rid]);
-        $conn->commit();
-      } catch (Exception $e) {
-        if ($conn->inTransaction()) { $conn->rollBack(); }
-        error_log('[notifications] refus restaurant #' . $rid . ' : ' . $e->getMessage());
+      // Suppression complète (plats, avis, votes, favoris, paniers, images ; notifications détachées)
+      if (!fh_supprimer_restaurant($conn, $rid)) {
         header("Location: notifications.php");
         exit();
       }
