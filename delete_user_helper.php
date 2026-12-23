@@ -65,6 +65,21 @@ function fh_delete_user(PDO $conn, int $uid, ?string $google_token = null): void
         $stmt->execute([$uid]);
         $restaurants = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
+        // Les restaurants qui ont déjà des commandes sont conservés (historique, factures et suivi des clients) :
+        // transférés au compte système (n° 1) et masqués. Seuls les autres sont supprimés.
+        if (!empty($restaurants)) {
+            $in = str_repeat('?,', count($restaurants) - 1) . '?';
+            $stmt = $conn->prepare("SELECT DISTINCT p.restaurant_id FROM commande_plats cp JOIN plats p ON p.plat_id = cp.plat_id WHERE p.restaurant_id IN ($in)");
+            $stmt->execute($restaurants);
+            $restaurants_avec_commandes = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+            if (!empty($restaurants_avec_commandes)) {
+                $in_c = str_repeat('?,', count($restaurants_avec_commandes) - 1) . '?';
+                $conn->prepare("UPDATE restaurants SET proprietaire_id = 1, verified = 0, ouvert = 0 WHERE restaurant_id IN ($in_c)")->execute($restaurants_avec_commandes);
+                $restaurants = array_values(array_diff($restaurants, $restaurants_avec_commandes));
+            }
+        }
+
         if (!empty($restaurants)) {
             $in = str_repeat('?,', count($restaurants) - 1) . '?';
 
