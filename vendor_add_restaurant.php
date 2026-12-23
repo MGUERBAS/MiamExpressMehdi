@@ -23,14 +23,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   } else {
     $nom = trim($_POST["nom_restaurant"] ?? "");
     $adresse = trim($_POST["adresse"] ?? "");
-    $latitude = $_POST["latitude"] !== "" ? (float)$_POST["latitude"] : null;
-    $longitude = $_POST["longitude"] !== "" ? (float)$_POST["longitude"] : null;
+    $latitude = isset($_POST["latitude"]) && $_POST["latitude"] !== "" ? (float)$_POST["latitude"] : null;
+    $longitude = isset($_POST["longitude"]) && $_POST["longitude"] !== "" ? (float)$_POST["longitude"] : null;
     $categorie = trim($_POST["categorie"] ?? "");
     $desc = trim($_POST["description_resto"] ?? "");
     $plats = is_array($_POST["plats"] ?? null) ? $_POST["plats"] : [];
 
     if ($nom === "" || mb_strlen($nom) > 55) {
-        $msg = "Nom du restaurant requis. | Nom trop long (55 caractères max)";
+        $msg = "Nom du restaurant requis (55 caractères max).";
+    } elseif (mb_strlen($adresse) > 255 || mb_strlen($categorie) > 50 || mb_strlen($desc) > 2000) {
+        $msg = "Adresse, catégorie ou description trop longue.";
+    } elseif (($latitude !== null && ($latitude < -90 || $latitude > 90)) || ($longitude !== null && ($longitude < -180 || $longitude > 180))) {
+        $msg = "Coordonnées GPS invalides.";
+    } elseif (count($plats) > 50) {
+        $msg = "50 plats maximum par envoi.";
     } else {
         // Pré-vérification contenu (sans insertion en BDD)
         $plats_pour_check = [];
@@ -71,7 +77,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $p_type = in_array($p["type"] ?? "", ["entree", "plat", "accompagnement", "boisson", "dessert", "sauce"])
                       ? $p["type"] : "plat";
 
-            if ($p_nom !== "" && mb_strlen($p_nom) <= 100 && $p_prix > 0 && $p_prix <= 9999.99) {
+            if ($p_nom !== "" && mb_strlen($p_nom) <= 100 && $p_prix > 0 && $p_prix <= 9999.99 && mb_strlen($p_desc) <= 1000) {
                 // Gestion image - nom de champ plat : "plat_image_0", "plat_image_1", etc.
                 // PHP ne supporte pas les $_FILES multidimensionnels (plats[0][image]),
                 // on utilise donc des noms plats séparés.
