@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: mysql-foodhub-sio.alwaysdata.net
--- Generation Time: Dec 23, 2026 at 04:24 AM
+-- Generation Time: Dec 23, 2026 at 07:02 AM
 -- Server version: 11.4.14-MariaDB
 -- PHP Version: 8.4.29
 
@@ -321,61 +321,6 @@ CREATE TABLE `forum_topics` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `lore_sio_bloc_contenu`
---
-
-CREATE TABLE `lore_sio_bloc_contenu` (
-  `bloc_id` int(11) NOT NULL,
-  `fiche_id` int(11) NOT NULL,
-  `type` enum('titre','sous_titre','paragraphe') NOT NULL DEFAULT 'paragraphe',
-  `contenu` text NOT NULL COMMENT 'Supporte la syntaxe Markdown',
-  `ordre_affichage` int(11) NOT NULL DEFAULT 0
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Table structure for table `lore_sio_config`
---
-
-CREATE TABLE `lore_sio_config` (
-  `id` int(11) NOT NULL DEFAULT 1,
-  `mot_de_passe_hash` varchar(255) DEFAULT NULL,
-  `date_modification` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Table structure for table `lore_sio_fiche`
---
-
-CREATE TABLE `lore_sio_fiche` (
-  `fiche_id` int(11) NOT NULL,
-  `titre` varchar(255) NOT NULL,
-  `ligne_carrousel` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1, 2 ou 3 — ligne du carrousel d accueil',
-  `date_creation` datetime NOT NULL DEFAULT current_timestamp(),
-  `date_modification` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Table structure for table `lore_sio_image`
---
-
-CREATE TABLE `lore_sio_image` (
-  `image_id` int(11) NOT NULL,
-  `fiche_id` int(11) NOT NULL,
-  `chemin_fichier` varchar(255) NOT NULL,
-  `description` text DEFAULT NULL,
-  `sources` text DEFAULT NULL,
-  `ordre_affichage` int(11) NOT NULL DEFAULT 0
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
 -- Table structure for table `messages_admin`
 --
 
@@ -462,17 +407,6 @@ CREATE TABLE `parametres_site` (
   `cle` varchar(100) NOT NULL,
   `valeur` text DEFAULT NULL,
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
--- --------------------------------------------------------
-
---
--- Table structure for table `parametres_stream`
---
-
-CREATE TABLE `parametres_stream` (
-  `cle` varchar(100) NOT NULL,
-  `valeur` text DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
@@ -757,33 +691,6 @@ ALTER TABLE `forum_topics`
   ADD KEY `idx_topic_date` (`derniere_activite`);
 
 --
--- Indexes for table `lore_sio_bloc_contenu`
---
-ALTER TABLE `lore_sio_bloc_contenu`
-  ADD PRIMARY KEY (`bloc_id`),
-  ADD KEY `idx_bloc_fiche` (`fiche_id`);
-
---
--- Indexes for table `lore_sio_config`
---
-ALTER TABLE `lore_sio_config`
-  ADD PRIMARY KEY (`id`);
-
---
--- Indexes for table `lore_sio_fiche`
---
-ALTER TABLE `lore_sio_fiche`
-  ADD PRIMARY KEY (`fiche_id`),
-  ADD KEY `idx_ligne` (`ligne_carrousel`);
-
---
--- Indexes for table `lore_sio_image`
---
-ALTER TABLE `lore_sio_image`
-  ADD PRIMARY KEY (`image_id`),
-  ADD KEY `idx_image_fiche` (`fiche_id`);
-
---
 -- Indexes for table `messages_admin`
 --
 ALTER TABLE `messages_admin`
@@ -827,12 +734,6 @@ ALTER TABLE `panier`
 -- Indexes for table `parametres_site`
 --
 ALTER TABLE `parametres_site`
-  ADD PRIMARY KEY (`cle`);
-
---
--- Indexes for table `parametres_stream`
---
-ALTER TABLE `parametres_stream`
   ADD PRIMARY KEY (`cle`);
 
 --
@@ -999,24 +900,6 @@ ALTER TABLE `forum_topics`
   MODIFY `topic_id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT for table `lore_sio_bloc_contenu`
---
-ALTER TABLE `lore_sio_bloc_contenu`
-  MODIFY `bloc_id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT for table `lore_sio_fiche`
---
-ALTER TABLE `lore_sio_fiche`
-  MODIFY `fiche_id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT for table `lore_sio_image`
---
-ALTER TABLE `lore_sio_image`
-  MODIFY `image_id` int(11) NOT NULL AUTO_INCREMENT;
-
---
 -- AUTO_INCREMENT for table `messages_admin`
 --
 ALTER TABLE `messages_admin`
@@ -1145,18 +1028,6 @@ ALTER TABLE `forum_notifs`
 --
 ALTER TABLE `forum_topics`
   ADD CONSTRAINT `forum_topics_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE;
-
---
--- Constraints for table `lore_sio_bloc_contenu`
---
-ALTER TABLE `lore_sio_bloc_contenu`
-  ADD CONSTRAINT `fk_bloc_fiche` FOREIGN KEY (`fiche_id`) REFERENCES `lore_sio_fiche` (`fiche_id`) ON DELETE CASCADE;
-
---
--- Constraints for table `lore_sio_image`
---
-ALTER TABLE `lore_sio_image`
-  ADD CONSTRAINT `fk_image_fiche` FOREIGN KEY (`fiche_id`) REFERENCES `lore_sio_fiche` (`fiche_id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `notifications`
