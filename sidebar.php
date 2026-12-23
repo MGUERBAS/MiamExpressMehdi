@@ -93,7 +93,7 @@ if (isset($_SESSION['user_id'])) {
         $fh_nav_items[] = ['icon' => '🛠️', 'label' => 'Maintenance', 'href' => 'admin_maintenance.php'];
     }
 
-    $fh_nav_items[] = ['icon' => '⚔️', 'label' => 'Smash en direct', 'href' => 'stream_smash.php'];
+    // $fh_nav_items[] = ['icon' => '⚔️', 'label' => 'Smash en direct', 'href' => 'stream_smash.php'];
     $fh_nav_items[] = ['icon' => '📧', 'label' => 'Contact', 'href' => 'contact_admin.php'];
     $fh_nav_items[] = ['icon' => '🧭', 'label' => 'À propos', 'href' => 'apropos.php'];
     $fh_nav_items[] = ['icon' => '✒️', 'label' => 'Conditions de Service', 'href' => 'tos.php'];
@@ -163,7 +163,7 @@ html { zoom: var(--fh-zoom); }
     <a href="admin_maintenance.php">🛠️ Maintenance</a>
   <?php endif; ?>
     <!-- <a href="archives_sio.php">🗄️ Lore SIO</a> -->
-    <a id="smash" href="stream_smash.php">⚔️ Smash en direct</a>
+    <!-- <a id="smash" href="stream_smash.php">⚔️ Smash en direct</a> -->
     <a href="contact_admin.php">📧 Contact</a>
     <a href="apropos.php">🧭 À propos</a>
   <?php if (isset($_SESSION['user_id'])): ?>
