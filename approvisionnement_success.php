@@ -9,8 +9,22 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $uid = (int)$_SESSION['user_id'];
-$montant_ajoute = (float)($_GET['montant'] ?? 0);
-if ($montant_ajoute < 0) $montant_ajoute = 0;
+
+// Montant du dernier approvisionnement réel (jamais le paramètre GET, qui peut être falsifié)
+$stmt = $conn->prepare("
+    SELECT montant FROM approvisionnements
+    WHERE user_id = ? AND statut = 'validé'
+      AND date_approvisionnement >= (NOW() - INTERVAL 10 MINUTE)
+    ORDER BY date_approvisionnement DESC
+    LIMIT 1
+");
+$stmt->execute([$uid]);
+$dernier = $stmt->fetch();
+if (!$dernier) {
+    header('Location: approvisionnement.php');
+    exit;
+}
+$montant_ajoute = (float)$dernier['montant'];
 
 // Récupérer le nouveau solde réel (jamais faire confiance au paramètre GET)
 $stmt = $conn->prepare("SELECT solde FROM users WHERE user_id = ?");
