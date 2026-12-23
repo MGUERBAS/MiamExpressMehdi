@@ -186,12 +186,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_plat_id'])) {
     $imgStmt = $conn->prepare("SELECT image_path FROM plats WHERE plat_id=? AND restaurant_id=?");
     $imgStmt->execute([$pid, $rid]);
     $platRow = $imgStmt->fetch();
-    if ($platRow && $platRow['image_path'] && file_exists($platRow['image_path'])) {
-        unlink($platRow['image_path']);
-    }
+
     $stmt = $conn->prepare("DELETE FROM plats WHERE plat_id=? AND restaurant_id=?");
     $stmt->execute([$pid, $rid]);
     $msg = "Plat supprimé avec succès.";
+    if ($stmt->rowCount() > 0 && $platRow && $platRow['image_path'] && file_exists($platRow['image_path'])) {
+        unlink($platRow['image_path']);
+    }
     
     $stmt = $conn->prepare("SELECT * FROM plats WHERE restaurant_id=?");
     $stmt->execute([$rid]);
@@ -337,14 +338,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_plat_image']))
 
 // supprimer restaurant
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant'])) {
-    // Supprimer les images des plats
     $imgStmt = $conn->prepare("SELECT image_path FROM plats WHERE restaurant_id=?");
     $imgStmt->execute([$rid]);
-    foreach ($imgStmt->fetchAll() as $p) {
-        if ($p['image_path'] && file_exists($p['image_path'])) unlink($p['image_path']);
+    $images_a_supprimer = $imgStmt->fetchAll(PDO::FETCH_COLUMN);
+
+    $conn->beginTransaction();
+    try {
+        $conn->prepare("DELETE FROM plats WHERE restaurant_id=?")->execute([$rid]);
+        $conn->prepare("DELETE FROM restaurants WHERE restaurant_id=? AND proprietaire_id=?")->execute([$rid, $owner_id]);
+        $conn->commit();
+    } catch (Exception $e) {
+        $conn->rollBack();
+        error_log('[vendor_edit_restaurant] Suppression restaurant ' . $rid . ' : ' . $e->getMessage());
+        $_SESSION['msg'] = "Suppression impossible : des données y sont encore rattachées.";
+        header('Location: vendor_edit_restaurant.php?restaurant_id=' . $rid);
+        exit;
     }
-    $conn->prepare("DELETE FROM plats WHERE restaurant_id=?")->execute([$rid]);
-    $conn->prepare("DELETE FROM restaurants WHERE restaurant_id=? AND proprietaire_id=?")->execute([$rid, $owner_id]);
+
+    // Images supprimées seulement une fois la base nettoyée
+    foreach ($images_a_supprimer as $img) {
+        if ($img && file_exists($img)) unlink($img);
+    }
     header("Location: restaurants.php");
     exit;
 }
