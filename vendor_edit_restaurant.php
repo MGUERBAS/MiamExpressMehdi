@@ -182,6 +182,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_restaurant']))
 // supprimer plat
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_plat_id'])) {
     $pid = (int)$_POST['delete_plat_id'];
+    
+    // Un plat déjà commandé ne peut pas être supprimé (historique, factures, suivi des clients)
+    $cmdPlatStmt = $conn->prepare("SELECT COUNT(*) FROM commande_plats WHERE plat_id = ?");
+    $cmdPlatStmt->execute([$pid]);
+    if ((int)$cmdPlatStmt->fetchColumn() > 0) {
+        $_SESSION['msg'] = "Suppression impossible : ce plat a déjà été commandé (il sert à l'historique et aux factures des clients).";
+        header('Location: vendor_edit_restaurant.php?restaurant_id=' . $rid);
+        exit;
+    }
+
     // Supprimer l'image si elle existe
     $imgStmt = $conn->prepare("SELECT image_path FROM plats WHERE plat_id=? AND restaurant_id=?");
     $imgStmt->execute([$pid, $rid]);
@@ -189,6 +199,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_plat_id'])) {
 
     $stmt = $conn->prepare("DELETE FROM plats WHERE plat_id=? AND restaurant_id=?");
     $stmt->execute([$pid, $rid]);
+    
+    // on supprime le plat des paniers des utilisateurs avant de le supprimer lui meme pour eviter les trous en BDD
+    if ($stmt->rowCount() > 0) {
+        $conn->prepare("DELETE FROM panier WHERE plat_id = ?")->execute([$pid]);
+    }
+
     $msg = "Plat supprimé avec succès.";
     if ($stmt->rowCount() > 0 && $platRow && $platRow['image_path'] && file_exists($platRow['image_path'])) {
         unlink($platRow['image_path']);
