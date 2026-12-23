@@ -61,6 +61,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_edit_plat_desc']
         exit;
     }
 
+    if (mb_strlen($value) > 1000) {
+        echo json_encode(['success' => false, 'error' => 'Description trop longue (1000 caractères max)']);
+        exit;
+    }
     // Re-vérification du contenu avant sauvegarde (comme pour update_restaurant / add_plat)
     $checkContent = fh_check_content($value);
 
@@ -128,11 +132,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_restaurant']))
     $precheck = fh_verify_restaurant($nom, $desc, $adresse, $categorie, $plats_pour_check);
     $is_admin = fh_is_admin($conn);
 
+    $ok = true;
     if ($nom === '' || mb_strlen($nom) > 55) {
         $msg = "Nom invalide (1 à 55 caractères).";
+        $ok = false;
+    } elseif (mb_strlen($adresse) > 255 || mb_strlen($categorie) > 50 || mb_strlen($desc) > 2000) {
+        $msg = "Adresse, catégorie ou description trop longue.";
+        $ok = false;
+    } elseif (($latitude !== null && ($latitude < -90 || $latitude > 90)) || ($longitude !== null && ($longitude < -180 || $longitude > 180))) {
+        $msg = "Coordonnées GPS invalides.";
+        $ok = false;
     // si Score > ou = à 20 = refus immédiat, sauf si admin
     } elseif (!$is_admin && $precheck['score'] >= 20) {
         $msg = "⛔ Modification refusée : le contenu ne respecte pas les règles de FoodHub. Vérifiez le nom, la description, les plats ou l'adresse.";
+        $ok = false;
     } else {
         $upd = $conn->prepare("UPDATE restaurants SET nom_restaurant=?, adresse=?, latitude=?, longitude=?, categorie=?, description_resto=?, ouvert=?, musique_menu=?, couleur_vanta=? WHERE restaurant_id=?");
         $upd->execute([$nom, $adresse, $latitude, $longitude, $categorie, $desc, $ouvert, $musique_menu, $couleur_vanta_resto, $rid]);
@@ -154,7 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_restaurant']))
     if (isset($_POST['ajax_unsaved_save'])) {
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode([
-            'success' => (strpos($msg, '⛔') === false),
+            'success' => $ok,
             'message' => $msg,
         ]);
         exit;
@@ -190,9 +203,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_plat_id'])) {
 
 // ajouter plat
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_plat'])) {
-    $nom = trim($_POST['plat_nom']);
+    $nom = trim($_POST['plat_nom'] ?? '');
     $desc = trim($_POST['plat_desc'] ?? '');
-    $prix = (float)$_POST['plat_prix'];
+    $prix = (float)($_POST['plat_prix'] ?? 0);
     $type = in_array($_POST['plat_type'] ?? "", ["entree", "plat", "accompagnement", "boisson", "dessert", "sauce"])
             ? $_POST['plat_type'] : "plat";
 
@@ -203,7 +216,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_plat'])) {
         $msg = "Nom invalide (1 à 100 caractères).";
     } elseif ($prix <= 0 || $prix > 9999.99) {
         $msg = "Prix invalide (entre 0,01 et 9999,99 €).";
-    } elseif ($precheck_plat['score'] >= 20) {
+        } elseif (mb_strlen($desc) > 1000) {
+        $msg = "Description trop longue (1000 caractères max).";
+    } elseif (count($plats) >= 100) {
+        $msg = "Maximum 100 plats par restaurant.";
+    } elseif (!$is_admin && $precheck_plat['score'] >= 20) {
         $msg = "Plat refusé : le nom ou la description ne respecte pas les règles de FoodHub.";
     } else {
         // Gestion image du plat (sécurisé)
@@ -222,7 +239,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_plat'])) {
         $stmt = $conn->prepare("INSERT INTO plats (restaurant_id, nom_plat, description_plat, type_plat, prix, image_path) VALUES (?, ?, ?, ?, ?, ?)");
         $stmt->execute([$rid, $nom, $desc, $type, $prix, $image_path]);
 
-        if ($precheck_plat['score'] >= 10) {
+        if (!$is_admin && $precheck_plat['score'] >= 10) {
             $conn->prepare("UPDATE restaurants SET verified = 0 WHERE restaurant_id = ?")->execute([$rid]);
             $notifStmt = $conn->prepare("INSERT INTO notifications (user_id, type, restaurant_id, avis_id, message) VALUES (?, 'comment', ?, NULL, ?)");
             $notifStmt->execute([1, $rid, "Nouveau plat signalé pour vérification sur : " . $resto['nom_restaurant'] . " ⚠️ [À vérifier — contenu signalé]"]);
