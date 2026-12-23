@@ -47,6 +47,7 @@ $sql = "
     JOIN restaurants r ON pl.restaurant_id = r.restaurant_id
     WHERE r.verified = 1
     AND COALESCE(r.ouvert, 1) = 1
+    AND pl.disponible = 1
     AND pl.prix <= ?
     ORDER BY RAND()
     LIMIT 200
