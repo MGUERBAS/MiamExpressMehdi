@@ -112,8 +112,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_change_email']))
         exit;
         }
         $sent = fh_send_verify_email($conn, $uid, $user['nom_user'], $new_email, 'change', $new_email);
-        // On met aussi à jour email_fictif = 0 dès maintenant (en attente de vérif)
-        $conn->prepare("UPDATE users SET email_fictif = 0, email_verifie = 0 WHERE user_id = ?")->execute([$uid]);
+        // On met aussi à jour email_fictif = 0 dès maintenant (en attente de vérif), seulement si le mail est bien parti
+        if ($sent) {
+            $conn->prepare("UPDATE users SET email_fictif = 0, email_verifie = 0 WHERE user_id = ?")->execute([$uid]);
+        }
         echo json_encode(['success' => $sent, 'fictif' => false]);
     }
     exit;
