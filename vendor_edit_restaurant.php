@@ -292,6 +292,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_plat_type'])) 
     exit;
 }
 
+// rendre un plat disponible / indisponible (sans le supprimer)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['toggle_plat_dispo'])) {
+    $pid = (int)$_POST['plat_id'];
+    $stmt = $conn->prepare("UPDATE plats SET disponible = 1 - disponible WHERE plat_id=? AND restaurant_id=?");
+    $stmt->execute([$pid, $rid]);
+    $_SESSION['msg'] = $stmt->rowCount() > 0 ? "Disponibilité du plat mise à jour." : "Plat introuvable.";
+    header('Location: vendor_edit_restaurant.php?restaurant_id=' . $rid);
+    exit;
+}
+
 // ajouter/remplacer image d'un plat existant
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_plat_image'])) {
     $pid = (int)$_POST['plat_id'];
@@ -543,6 +553,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
                 <option value="dessert" <?= $p['type_plat'] === 'dessert' ? 'selected' : '' ?>>🍰 Dessert</option>
                 <option value="sauce" <?= $p['type_plat'] === 'sauce' ? 'selected' : '' ?>>🧂 Sauce</option>
             </select>
+        </form>
+
+        <!-- Disponibilité du plat -->
+        <form method="post" style="margin:8px 0;">
+            <input type="hidden" name="restaurant_id" value="<?= (int)$resto['restaurant_id'] ?>">
+            <input type="hidden" name="plat_id" value="<?= (int)$p['plat_id'] ?>">
+            <input type="hidden" name="toggle_plat_dispo" value="1">
+          <?= fh_csrf_field() ?>
+            <button type="submit" class="btn-img-del" style="background:<?= ($p['disponible'] ?? 1) ? '#4CAF50' : '#9e9e9e' ?>;">
+                <?= ($p['disponible'] ?? 1) ? '✅ Disponible — rendre indisponible' : '⛔ Indisponible — rendre disponible' ?>
+            </button>
         </form>
 
         <!-- Image actuelle du plat -->
