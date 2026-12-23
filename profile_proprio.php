@@ -22,15 +22,12 @@ if ($delete_error !== null) {
 $stmt = $conn->prepare("SELECT * FROM users WHERE user_id = ?");
 $stmt->execute([$uid]);
 $user = $stmt->fetch();
-$proprio_email_fictif_warning = ($user['email_fictif'] == 1);
 if (!$user) { abort_404('profil'); }
 
 if (!$user['compte_actif']){
   header("Location: desactive.php"); 
   exit;
 } 
-
-$proprio_email_fictif_warning = ($user['type_compte'] === 'proprietaire' && $user['email_fictif']);
 
 $couleur_vanta_public = $user['couleur_vanta'] ?? '#7cc6e6';
 
