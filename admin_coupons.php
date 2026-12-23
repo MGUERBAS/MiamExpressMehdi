@@ -23,6 +23,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_coupon'])) {
     exit;
 }
 
+/* Activation / désactivation d'un coupon (POST + CSRF), sans le supprimer */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['toggle_coupon'])) {
+    if (!isset($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
+        $_SESSION['admin_error'] = 'Jeton CSRF invalide.';
+        header("Location: admin_coupons.php");
+        exit;
+    }
+    $id = (int) $_POST['toggle_coupon'];
+    $stmtActif = $conn->prepare("SELECT actif FROM coupons WHERE coupon_id = ?");
+    $stmtActif->execute([$id]);
+    $actif_actuel = $stmtActif->fetchColumn();
+    if ($actif_actuel !== false) {
+        $nouvel_etat = $actif_actuel ? 0 : 1;
+        $conn->prepare("UPDATE coupons SET actif = ? WHERE coupon_id = ?")->execute([$nouvel_etat, $id]);
+        $stmtLog = $conn->prepare("INSERT INTO admin_actions (admin_id, target_user_id, target_type, target_id, action_type, raison) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmtLog->execute([fh_current_user_id(), 0, 'coupon', $id, $nouvel_etat ? 'activer' : 'desactiver', $nouvel_etat ? 'Réactivation d\'un coupon par l\'admin' : 'Désactivation d\'un coupon par l\'admin']);
+    }
+    header("Location: admin_coupons.php");
+    exit;
+}
+
 /* Création d'un coupon */
 $message = "";
 $error = "";
@@ -251,6 +272,11 @@ if ($error && $_SERVER['REQUEST_METHOD'] !== 'POST') {
                     <?php endif; ?>
                 </td>
                 <td>
+                    <form method="POST" style="display:inline;">
+                        <input type="hidden" name="toggle_coupon" value="<?= (int)$c['coupon_id'] ?>">
+                        <?= fh_csrf_field() ?>
+                        <button class="delete" type="submit" style="background:#9e9e9e;"><?= $c['actif'] ? 'Désactiver' : 'Réactiver' ?></button>
+                    </form>
                     <form method="POST" style="display:inline;" onsubmit="return confirm('Supprimer ce coupon ?');">
                         <input type="hidden" name="delete_coupon" value="<?= $c['coupon_id'] ?>">
                         <?= fh_csrf_field() ?>
