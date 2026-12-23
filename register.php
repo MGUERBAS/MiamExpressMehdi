@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (mb_strlen($nom) > 45) {
       $errors[] = "Le nom ne doit pas dépasser 45 caractères.";
     }
-    if (mb_strlen($email) > 255 || mb_strlen($telephone) > 20 || mb_strlen($adresse_livraison) > 255) {
+    if (mb_strlen($email) > 100 || mb_strlen($telephone) > 20 || mb_strlen($adresse_livraison) > 255) {
       $errors[] = "Email, téléphone ou adresse trop long.";
     }
     if ($motdepasse !== '' && (strlen($motdepasse) < 8 || strlen($motdepasse) > 72)) {
