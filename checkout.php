@@ -19,7 +19,7 @@ $mode = in_array($_POST['mode_paiement'] ?? 'carte', ['carte','paypal','livraiso
 
 // Récupérer panier avec restaurant_id
 $stmt = $conn->prepare("
-    SELECT p.plat_id, p.quantite, pl.prix, pl.restaurant_id, r.nom_restaurant, r.verified, r.ouvert
+    SELECT p.plat_id, p.quantite, pl.prix, pl.nom_plat, pl.disponible, pl.restaurant_id, r.nom_restaurant, r.verified, r.ouvert
     FROM panier p 
     JOIN plats pl ON p.plat_id = pl.plat_id 
     JOIN restaurants r ON pl.restaurant_id = r.restaurant_id
@@ -34,6 +34,11 @@ if (empty($items)) { header('Location: panier.php'); exit; }
 foreach ($items as $it) {
     if (!(int)$it['verified'] || !(int)$it['ouvert']) {
         $_SESSION['checkout_error'] = "⚠️ « " . $it['nom_restaurant'] . " » n'est pas disponible pour le moment (fermé ou en cours de vérification). Retire ses plats de ton panier pour commander.";
+        header('Location: panier.php');
+        exit;
+    }
+    if (!(int)$it['disponible']) {
+        $_SESSION['checkout_error'] = "⚠️ « " . $it['nom_plat'] . " » n'est plus disponible pour le moment. Retire-le de ton panier pour commander.";
         header('Location: panier.php');
         exit;
     }
