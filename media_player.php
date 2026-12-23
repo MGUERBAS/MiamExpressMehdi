@@ -8,8 +8,11 @@ if (!isset($_SESSION['user_id'])) {
 }
 $connected = isset($_SESSION['user_id']);
 // ID de la dernière vidéo vue (lu depuis le cookie client)
-$lastVideoId = isset($_COOKIE['last_video_id']) ? $_COOKIE['last_video_id'] : '';
+$lastVideoId = (isset($_COOKIE['last_video_id']) && is_string($_COOKIE['last_video_id']) && preg_match('/^[A-Za-z0-9_-]{11}$/', $_COOKIE['last_video_id']))
+    ? $_COOKIE['last_video_id']
+    : '';
 ?>
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
