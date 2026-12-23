@@ -54,3 +54,27 @@ function fh_est_contenu_bloque(PDO $conn, int $user_id, string $type, string $te
     $stmt->execute([$user_id, $type, $hash]);
     return $stmt->fetchColumn() > 0;
 }
+
+
+/**
+ * Envoie une notification FoodHub au propriétaire d'un restaurant
+ * (acceptation, refus, suppression par un administrateur).
+ * Sans effet si le propriétaire est inconnu. Ne bloque jamais l'action appelante.
+ *
+ * @param PDO      $conn
+ * @param int|null $proprio_id     Propriétaire à prévenir
+ * @param string   $message        Texte affiché (tronqué à 255 caractères, taille de la colonne)
+ * @param int|null $restaurant_id  À renseigner seulement si le restaurant existe encore (lien « Voir »)
+ */
+function fh_notifier_proprietaire(PDO $conn, ?int $proprio_id, string $message, ?int $restaurant_id = null): void
+{
+    if (!$proprio_id || $proprio_id <= 0) return;
+    try {
+        $conn->prepare("
+            INSERT INTO notifications (user_id, type, restaurant_id, avis_id, message)
+            VALUES (?, 'comment', ?, NULL, ?)
+        ")->execute([$proprio_id, $restaurant_id, mb_substr($message, 0, 255)]);
+    } catch (PDOException $e) {
+        error_log('[FoodHub] notification propriétaire : ' . $e->getMessage());
+    }
+}
