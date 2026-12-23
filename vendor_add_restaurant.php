@@ -15,6 +15,7 @@ if (!isset($_SESSION["user_id"]) || ($_SESSION["type_compte"] ?? "") !== "propri
 }
 $owner_id = (int)$_SESSION["user_id"];
 $msg = $_SESSION['msg'] ?? "";
+$msg_is_ok = ($msg !== ""); // un message venant de la session est un succès (après redirection)
 unset($_SESSION['msg']);
 
 // Valeur à réafficher dans le formulaire après un refus (texte uniquement, échappé)
@@ -173,7 +174,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && is_array($_POST["plats"] ?? null)) 
   </style>
 <main class="container">
 <h2>Ajouter un restaurant</h2>
-<?php if ($msg) echo "<div class=\"success\">".htmlspecialchars($msg)."</div>"; ?>
+<?php if ($msg) echo "<div class=\"" . ($msg_is_ok ? "success" : "error") . "\">".htmlspecialchars($msg)."</div>"; ?>
 
 <form method="post" class="form" id="restaurant-form" enctype="multipart/form-data">
   <?= fh_csrf_field() ?>
@@ -380,6 +381,15 @@ document.getElementById("add-plat").addEventListener("click", function(){ addPla
   padding: 10px;
   border-radius: 10px;
   margin-bottom: 15px;
+}
+
+.error {
+  background: rgba(255, 77, 77, 0.25);
+  padding: 10px;
+  border-radius: 10px;
+  margin-bottom: 15px;
+  color: #8b0000;
+  font-weight: 600;
 }
 
 textarea {
