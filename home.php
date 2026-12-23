@@ -140,21 +140,6 @@ $stmt = $conn->prepare("
 $stmt->execute([$uid]);
 $dernieresCommandes = $stmt->fetchAll();
 
-    
-    //Tracking session de l'utilisateur connecté
-    if (isset($_SESSION['user_id'])) {
-        $conn->prepare("
-            INSERT INTO sessions_actives (session_id, user_id, derniere_activite)
-            VALUES (?, ?, NOW())
-            ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), derniere_activite = NOW()
-        ")->execute([hash('sha256', session_id()), (int)$_SESSION['user_id']]);
-    
-        // Nettoyage 1 fois sur 10
-        if (rand(1, 10) === 1) {
-            $conn->exec("DELETE FROM sessions_actives WHERE derniere_activite < (NOW() - INTERVAL 5 MINUTE)");
-        }
-    }
-
     // récup des sessions actives
     if (isset($_SESSION['user_id'])) {
         $conn->exec("DELETE FROM sessions_actives WHERE derniere_activite < (NOW() - INTERVAL 5 MINUTE)");
