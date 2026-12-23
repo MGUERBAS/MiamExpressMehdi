@@ -50,6 +50,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       $stmtLog = $conn->prepare("INSERT INTO admin_actions (admin_id, target_user_id, target_type, target_id, action_type, raison) VALUES (?, ?, ?, ?, ?, ?)");
       $stmtLog->execute([(int)$_SESSION['user_id'], 0, 'restaurant', $rid, 'activer', 'Validation du restaurant']);
     } elseif ($restoRefuse && $action === "refuse") {
+      // Un restaurant qui a déjà des commandes n'est jamais supprimé (historique et factures des clients)
+      $stmtCmdResto = $conn->prepare("SELECT COUNT(*) FROM commande_plats cp JOIN plats p ON p.plat_id = cp.plat_id WHERE p.restaurant_id = ?");
+      $stmtCmdResto->execute([$rid]);
+      if ((int)$stmtCmdResto->fetchColumn() > 0) {
+        header("Location: notifications.php");
+        exit();
+      }
       try {
         $conn->beginTransaction();
         $conn->prepare("DELETE FROM plats WHERE restaurant_id = ?")->execute([$rid]);
@@ -416,13 +423,21 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
           } else {
             echo "<p class='notif-empty'>Aucun plat ajouté pour le moment.</p>";
           }
+          
+          $stmtCmdResto = $conn->prepare("SELECT COUNT(*) FROM commande_plats cp JOIN plats p ON p.plat_id = cp.plat_id WHERE p.restaurant_id = ?");
+          $stmtCmdResto->execute([$rid]);
+          $a_des_commandes = ((int)$stmtCmdResto->fetchColumn() > 0);
 
           echo "<div class='notif-actions'>";
           echo "<form method='post' style='margin:0; display:flex; gap:10px;'>";
           echo fh_csrf_field();
           echo "<input type='hidden' name='verify_id' value='{$rid}'>";
           echo "<button class='btn' name='action' value='accept'>✅ Accepter</button>";
-          echo "<button class='btn btn-delete' name='action' value='refuse'>❌ Refuser</button>";
+          if ($a_des_commandes) {
+            echo "<span class='notif-empty'>⚠️ Ce restaurant a déjà des commandes : suppression impossible, il reste masqué tant qu'il n'est pas accepté.</span>";
+          } else {
+            echo "<button class='btn btn-delete' name='action' value='refuse'>❌ Refuser</button>";
+          }
           echo "</form></div>";
           echo "</div>";
         endforeach;
