@@ -33,17 +33,29 @@ if ($token === '') {
         $status  = 'expired';
         $message = "Ce lien a expiré. Fais une nouvelle demande depuis ton profil.";
     } else {
-        // Token valide → marquer comme utilisé
-        $conn->prepare("UPDATE email_tokens SET used = 1 WHERE token_id = ?")->execute([$row['token_id']]);
+        // Token valide → on le consomme de façon atomique (un seul usage possible, même en cas de double clic)
+        $consume = $conn->prepare("UPDATE email_tokens SET used = 1 WHERE token_id = ? AND used = 0");
+        $consume->execute([$row['token_id']]);
 
-        if ($row['new_email']) {
-            // Changement d'email : on applique la nouvelle adresse
-            $conn->prepare("
-                UPDATE users SET email = ?, email_verifie = 1, email_verifie_at = NOW(), email_fictif = 0
-                WHERE user_id = ?
-            ")->execute([$row['new_email'], $row['user_id']]);
-            $status  = 'success';
-            $message = "Ton adresse email a été mise à jour vers <strong>" . htmlspecialchars($row['new_email']) . "</strong> et vérifiée avec succès !";
+        if ($consume->rowCount() === 0) {
+            $status  = 'already';
+            $message = "Cette adresse email a déjà été vérifiée.";
+        } elseif ($row['new_email']) {
+            // Changement d'email : l'adresse ne doit pas avoir été prise entre-temps par un autre compte
+            $chk = $conn->prepare("SELECT COUNT(*) FROM users WHERE email = ? AND user_id != ?");
+            $chk->execute([$row['new_email'], $row['user_id']]);
+
+            if ($chk->fetchColumn() > 0) {
+                $status  = 'error';
+                $message = "Cette adresse email est déjà utilisée par un autre compte.";
+            } else {
+                $conn->prepare("
+                    UPDATE users SET email = ?, email_verifie = 1, email_verifie_at = NOW(), email_fictif = 0
+                    WHERE user_id = ?
+                ")->execute([$row['new_email'], $row['user_id']]);
+                $status  = 'success';
+                $message = "Ton adresse email a été mise à jour vers <strong>" . htmlspecialchars($row['new_email']) . "</strong> et vérifiée avec succès !";
+            }
         } else {
             // Vérification initiale
             $conn->prepare("
@@ -55,7 +67,7 @@ if ($token === '') {
         }
 
         // Mettre à jour la session si l'utilisateur est connecté
-        if (isset($_SESSION['user_id']) && (int)$_SESSION['user_id'] === (int)$row['user_id']) {
+        if ($status === 'success' && isset($_SESSION['user_id']) && (int)$_SESSION['user_id'] === (int)$row['user_id']) {
             $_SESSION['email_verifie'] = 1;
         }
     }
