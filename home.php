@@ -553,20 +553,6 @@ require_once 'welcome_animation.php';
     </div>
     <?php endif; ?>
 
-    <?php
-
-// Récupérer les annonces actives
-$stmt = $conn->prepare("
-  SELECT * FROM annonces 
-  WHERE actif = 1 
-    AND date_debut <= NOW() 
-    AND date_fin >= NOW()
-  ORDER BY date_debut DESC
-");
-$stmt->execute();
-$annonces = $stmt->fetchAll();
-?>
-
 <!-- CSS pour les annonces -->
 <style>
 .annonces-section {
