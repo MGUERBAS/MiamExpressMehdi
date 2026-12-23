@@ -43,6 +43,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (mb_strlen($nom) > 45) {
       $errors[] = "Le nom ne doit pas dépasser 45 caractères.";
     }
+    if (mb_strlen($email) > 255 || mb_strlen($telephone) > 20 || mb_strlen($adresse_livraison) > 255) {
+      $errors[] = "Email, téléphone ou adresse trop long.";
+    }
+    if ($motdepasse !== '' && (strlen($motdepasse) < 8 || strlen($motdepasse) > 72)) {
+      $errors[] = "Le mot de passe doit contenir entre 8 et 72 caractères.";
+    }
     if (preg_match('~https?://|www\.|[a-z0-9-]+\.(cc|com|net|ru|top|xyz|io)\b~i', $nom)) {
       $errors[] = "Le nom ne peut pas contenir de lien.";
     }
@@ -167,8 +173,11 @@ unset($_SESSION['error_login']);
       <input type="email" name="email" placeholder="Email" required value="<?= htmlspecialchars($_POST['email'] ?? '') ?>"><br>
       <input type="text" name="telephone" placeholder="Téléphone (optionnel)" value="<?= htmlspecialchars($_POST['telephone'] ?? '') ?>"><br>
       <input type="text" name="adresse_livraison" placeholder="Adresse de livraison (optionnel)" value="<?= htmlspecialchars($_POST['adresse_livraison'] ?? '') ?>" data-address-autocomplete><br>
-      <input type="password" name="motdepasse" placeholder="Mot de passe" required><br>
+      <input type="password" name="motdepasse" placeholder="Mot de passe (8 caractères minimum)" minlength="8" maxlength="72" required>
+      
       <br>
+      <br>
+      
       <label style="text-align: center;">Type de compte :</label><br>
       <select name="type_compte" class="form" id="type_compte">
         <option value="client" <?= (($_POST['type_compte'] ?? '') === 'client') ? 'selected' : '' ?>>Client</option>
