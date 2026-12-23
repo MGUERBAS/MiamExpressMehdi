@@ -37,7 +37,13 @@ try {
              ->execute([$user_id, $restaurant_id]);
         echo json_encode(['success' => true, 'action' => 'removed', 'is_favorite' => false]);
     } else {
-        // Ajouter aux favoris
+        // Ajouter aux favoris (uniquement un restaurant existant et validé)
+        $chk = $conn->prepare("SELECT restaurant_id FROM restaurants WHERE restaurant_id = ? AND verified = 1");
+        $chk->execute([$restaurant_id]);
+        if (!$chk->fetch()) {
+            echo json_encode(['error' => 'invalid_request']);
+            exit;
+        }
         $conn->prepare("INSERT INTO favoris (user_id, restaurant_id) VALUES (?, ?)")
              ->execute([$user_id, $restaurant_id]);
         echo json_encode(['success' => true, 'action' => 'added', 'is_favorite' => true]);
