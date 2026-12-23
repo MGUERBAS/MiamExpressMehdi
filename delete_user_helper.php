@@ -139,16 +139,6 @@ function fh_delete_user(PDO $conn, int $uid, ?string $google_token = null): void
 
         // 17. Transférer les sujets de forum à l'admin en marquant auteur supprimé
         $conn->prepare("UPDATE forum_topics SET user_id = 1, auteur_supprime = 1 WHERE user_id = ?")->execute([$uid]);
-        
-        // 18. Révoquer le token Google si présent
-        if (!empty($google_token)) {
-            @file_get_contents("https://oauth2.googleapis.com/revoke?token=" . urlencode($google_token));
-        }
-
-        // 19. Envoyer le mail de confirmation de suppression
-        if (!empty($user['email']) && !empty($user['email_verifie'])) {
-            fh_send_account_deletion_email($user['nom_user'], $user['email']);
-        }
 
         // 20. Supprimer l'utilisateur (en dernier)
         $conn->prepare("DELETE FROM users WHERE user_id = ?")->execute([$uid]);
@@ -158,5 +148,16 @@ function fh_delete_user(PDO $conn, int $uid, ?string $google_token = null): void
     } catch (Exception $e) {
         $conn->rollBack();
         throw $e;
+    }
+
+    // Après le commit uniquement : si la suppression échoue, ni mail ni révocation ne sont envoyés
+    // 18. Révoquer le token Google si présent
+    if (!empty($google_token)) {
+        @file_get_contents("https://oauth2.googleapis.com/revoke?token=" . urlencode($google_token));
+    }
+
+    // 19. Envoyer le mail de confirmation de suppression
+    if (!empty($user['email']) && !empty($user['email_verifie'])) {
+        fh_send_account_deletion_email($user['nom_user'], $user['email']);
     }
 }
