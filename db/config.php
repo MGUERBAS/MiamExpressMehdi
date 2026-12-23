@@ -92,9 +92,22 @@ if (PHP_SAPI !== 'cli') {
         isset($_SESSION['user_id']) &&
         !in_array($page_actuelle, $pages_exclues)
     ) {
-        $stmt_actif = $conn->prepare("SELECT compte_actif FROM users WHERE user_id = ?");
+        $stmt_actif = $conn->prepare("SELECT compte_actif, session_version FROM users WHERE user_id = ?");
         $stmt_actif->execute([(int)$_SESSION['user_id']]);
-        $user_actif = $stmt_actif->fetchColumn();
+        $user_etat = $stmt_actif->fetch(PDO::FETCH_ASSOC);
+        $user_actif = $user_etat['compte_actif'] ?? null;
+
+        // Session invalidée : compte supprimé, ou mot de passe changé depuis un autre appareil
+        $version_bdd = (int)($user_etat['session_version'] ?? 0);
+        if (!isset($_SESSION['session_version'])) {
+            $_SESSION['session_version'] = $version_bdd; // session ouverte avant cette vérification : on l'adopte
+        }
+        if (!$user_etat || (int)$_SESSION['session_version'] !== $version_bdd) {
+            $_SESSION = [];
+            session_destroy();
+            header("Location: /login.php");
+            exit;
+        }
 
         if ($user_actif === '0' || $user_actif === 0) {
             header("Location: /desactive.php");
