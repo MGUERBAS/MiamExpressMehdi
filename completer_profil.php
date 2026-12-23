@@ -35,12 +35,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $motdepasse = $_POST['motdepasse'] ?? '';
     $confirm_mdp = $_POST['confirm_motdepasse'] ?? '';
 
+    // Tailles des colonnes users.telephone (20) et users.adresse_livraison (255)
+    if (mb_strlen($telephone) > 20 || mb_strlen($adresse_livraison) > 255) {
+        $errors[] = "Téléphone (20 caractères max) ou adresse (255 caractères max) trop long.";
+    }
+
     // Validation mot de passe (optionnel mais si renseigné doit être valide)
     if ($motdepasse !== '') {
         if ($motdepasse !== $confirm_mdp) {
             $errors[] = "Les mots de passe ne correspondent pas.";
-        } elseif (strlen($motdepasse) < 6) {
-            $errors[] = "Mot de passe trop court (minimum 6 caractères).";
+        } elseif (strlen($motdepasse) < 8 || strlen($motdepasse) > 72) {
+            $errors[] = "Le mot de passe doit contenir entre 8 et 72 caractères.";
         }
     }
 
@@ -129,7 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           Tu te connectes actuellement uniquement via Google.<br>
           Si tu veux aussi pouvoir te connecter avec ton email et un mot de passe, définis-en un ici.
         </p>
-        <input type="password" name="motdepasse" placeholder="Nouveau mot de passe (min. 6 caractères)">
+        <input type="password" name="motdepasse" placeholder="Nouveau mot de passe (8 à 72 caractères)">
         <input type="password" name="confirm_motdepasse" placeholder="Confirmer le mot de passe">
       </div>
 
