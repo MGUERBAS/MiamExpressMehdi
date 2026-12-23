@@ -88,6 +88,7 @@ foreach ($pending as $resto) {
             $conn->prepare("DELETE FROM plats WHERE restaurant_id = ?")->execute([$rid]);
             $conn->prepare("DELETE FROM restaurants WHERE restaurant_id = ?")->execute([$rid]);
             $conn->prepare("DELETE FROM notifications WHERE restaurant_id = ? AND user_id = 1")->execute([$rid]);
+            fh_notifier_proprietaire($conn, (int)$resto['proprietaire_id'], "Ton restaurant « " . $nom . " » n'a pas passé la vérification automatique et a été retiré du site. Vérifie que son contenu respecte les règles FoodHub avant de le soumettre à nouveau.");
             error_log("[FoodHub] auto_verify: #{$rid} '{$nom}' REFUSÉ (score {$check['score']}) — {$check['reason']}");
             $results[] = ['restaurant_id' => $rid, 'nom' => $nom, 'action' => 'refused', 'score' => $check['score'], 'reason' => $check['reason']];
         } catch (PDOException $e) {
