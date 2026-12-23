@@ -16,7 +16,8 @@ $params = [
     'redirect_uri' => GOOGLE_REDIRECT_URI,
     'scope' => GOOGLE_SCOPES,
     'state' => $state,
-    // Forcer la sélection du compte à chaque connexion parce que j'y ai pensé
+    // Forcer la sélection du compte à chaque connexion parce que j'y ai pensé (postes partagés)
+    'prompt' => 'select_account',
 ];
 
 $url = GOOGLE_AUTH_URL . '?' . http_build_query($params);
