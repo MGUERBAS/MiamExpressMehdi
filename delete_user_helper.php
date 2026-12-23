@@ -94,7 +94,9 @@ function fh_delete_user(PDO $conn, int $uid, ?string $google_token = null): void
             }
 
             $conn->prepare("DELETE FROM plats WHERE restaurant_id IN ($in)")->execute($restaurants);
+            $conn->prepare("DELETE FROM avis_votes WHERE avis_id IN (SELECT avis_id FROM avis WHERE restaurant_id IN ($in))")->execute($restaurants);
             $conn->prepare("DELETE FROM avis WHERE restaurant_id IN ($in)")->execute($restaurants);
+            $conn->prepare("UPDATE notifications SET restaurant_id = NULL, avis_id = NULL WHERE restaurant_id IN ($in)")->execute($restaurants);
             $conn->prepare("DELETE FROM restaurants WHERE restaurant_id IN ($in)")->execute($restaurants);
         }
 
