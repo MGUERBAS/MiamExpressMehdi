@@ -85,9 +85,11 @@ foreach ($pending as $resto) {
         }
     } else {
         try {
-            $conn->prepare("DELETE FROM plats WHERE restaurant_id = ?")->execute([$rid]);
-            $conn->prepare("DELETE FROM restaurants WHERE restaurant_id = ?")->execute([$rid]);
+            // L'alerte « à vérifier » de l'admin n'a plus lieu d'être : on la supprime (comportement d'origine)
             $conn->prepare("DELETE FROM notifications WHERE restaurant_id = ? AND user_id = 1")->execute([$rid]);
+            if (!fh_supprimer_restaurant($conn, $rid)) {
+                continue; // erreur déjà journalisée ; le restaurant reste en attente, il sera retraité au prochain passage
+            }
             fh_notifier_proprietaire($conn, (int)$resto['proprietaire_id'], "Ton restaurant « " . $nom . " » n'a pas passé la vérification automatique et a été retiré du site. Vérifie que son contenu respecte les règles FoodHub avant de le soumettre à nouveau.");
             error_log("[FoodHub] auto_verify: #{$rid} '{$nom}' REFUSÉ (score {$check['score']}) — {$check['reason']}");
             $results[] = ['restaurant_id' => $rid, 'nom' => $nom, 'action' => 'refused', 'score' => $check['score'], 'reason' => $check['reason']];
