@@ -104,6 +104,8 @@ function fh_delete_user(PDO $conn, int $uid, ?string $google_token = null): void
         $conn->prepare("UPDATE forum_messages SET user_id = 1, auteur_supprime = 1 WHERE user_id = ?")->execute([$uid]);
 
         // 6. Supprimer les avis de l'utilisateur
+        $conn->prepare("DELETE FROM avis_votes WHERE avis_id IN (SELECT avis_id FROM avis WHERE user_id = ?)")->execute([$uid]);
+        $conn->prepare("UPDATE notifications SET avis_id = NULL WHERE avis_id IN (SELECT avis_id FROM avis WHERE user_id = ?)")->execute([$uid]);
         $conn->prepare("DELETE FROM avis WHERE user_id = ?")->execute([$uid]);
 
         // 7. Supprimer les votes (likes/dislikes)
