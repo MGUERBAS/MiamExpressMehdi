@@ -55,7 +55,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } else {
 
         // Insert restaurant
-        $ins = $conn->prepare("INSERT INTO restaurants (proprietaire_id, nom_restaurant, adresse, latitude, longitude, categorie, description_resto) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $ins = $conn->prepare("INSERT INTO restaurants (proprietaire_id, nom_restaurant, adresse, latitude, longitude, categorie, description_resto, verified) VALUES (?, ?, ?, ?, ?, ?, ?, 0)");
         $ins->execute([$owner_id, $nom, $adresse, $latitude, $longitude, $categorie, $desc]);
         $resto_id = $conn->lastInsertId();
 
@@ -86,25 +86,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $stmt = $conn->prepare("INSERT INTO plats (restaurant_id, nom_plat, description_plat, type_plat, prix, image_path) VALUES (?, ?, ?, ?, ?, ?)");
                 $stmt->execute([$resto_id, $p_nom, $p_desc, $p_type, $p_prix, $image_path]);
             }
-        }
-
-        // Marquer comme non vérifié
-        try {
-            $colStmt = $conn->prepare("
-                SELECT COUNT(*) AS cnt
-                FROM INFORMATION_SCHEMA.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE()
-                  AND TABLE_NAME = 'restaurants'
-                  AND COLUMN_NAME = 'verified'
-            ");
-            $colStmt->execute();
-            $colRes = $colStmt->fetch(PDO::FETCH_ASSOC);
-            if ($colRes && (int)$colRes["cnt"] > 0) {
-                $u = $conn->prepare("UPDATE restaurants SET verified = 0 WHERE restaurant_id = ?");
-                $u->execute([$resto_id]);
-            }
-        } catch (Exception $e) {
-            // ne rien faire si erreur
         }
 
         // Créer notification pour super-admin pour user user_id = 1
