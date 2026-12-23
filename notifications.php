@@ -70,6 +70,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         exit();
       }
 
+      fh_notifier_proprietaire($conn, (int)$restoRefuse['proprietaire_id'], "Ton restaurant « " . $restoRefuse['nom_restaurant'] . " » a été refusé par un administrateur et retiré du site. Un contenu identique ne pourra pas être resoumis avant 72 h.");
+
       $contenu_resto = $restoRefuse['nom_restaurant'] . ' ' . $restoRefuse['description_resto'];
       fh_bloquer_contenu($conn, (int)$restoRefuse['proprietaire_id'], 'restaurant', $contenu_resto, 'Restaurant refusé par un administrateur');
 
