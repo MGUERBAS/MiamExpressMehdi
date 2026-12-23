@@ -20,6 +20,7 @@ $stmt = $conn->prepare("
     JOIN restaurants r ON f.restaurant_id = r.restaurant_id
     LEFT JOIN avis a ON r.restaurant_id = a.restaurant_id
     WHERE f.user_id = ?
+      AND r.verified = 1
     GROUP BY r.restaurant_id
     ORDER BY f.date_ajout DESC
 ");
