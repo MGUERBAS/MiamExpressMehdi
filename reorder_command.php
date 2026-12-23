@@ -45,22 +45,23 @@ if (empty($items)) {
     exit;
 }
 
-// Vider le panier actuel
-$conn->prepare("DELETE FROM panier WHERE user_id = ?")->execute([$uid]);
-
-// Ajouter tous les articles dans le panier
-$stmt = $conn->prepare("INSERT INTO panier (user_id, plat_id, quantite) VALUES (?, ?, ?)");
-
+// Remplacer le panier d'un seul bloc : si une insertion échoue, l'ancien panier est conservé
 $added_count = 0;
-foreach ($items as $item) {
-    // Vérifier que le plat existe toujours
-    $check = $conn->prepare("SELECT plat_id FROM plats WHERE plat_id = ?");
-    $check->execute([$item['plat_id']]);
-    
-    if ($check->fetch()) {
-        $stmt->execute([$uid, $item['plat_id'], $item['quantite']]);
+try {
+    $conn->beginTransaction();
+    $conn->prepare("DELETE FROM panier WHERE user_id = ?")->execute([$uid]);
+    $stmt = $conn->prepare("INSERT INTO panier (user_id, plat_id, quantite) VALUES (?, ?, ?)");
+    foreach ($items as $item) {
+        $stmt->execute([$uid, (int)$item['plat_id'], (int)$item['quantite']]);
         $added_count++;
     }
+    $conn->commit();
+} catch (Exception $e) {
+    if ($conn->inTransaction()) $conn->rollBack();
+    error_log('[reorder] ' . $e->getMessage());
+    $_SESSION['error'] = "❌ Impossible de repasser la commande, réessaie.";
+    header('Location: suivi_commande.php');
+    exit;
 }
 
 if ($added_count > 0) {
