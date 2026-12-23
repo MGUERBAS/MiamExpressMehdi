@@ -185,7 +185,7 @@ document.getElementById("add-plat").addEventListener("click", function(){
     div.dataset.idx = platIndex;
     div.innerHTML = `
         <input name="plats[${platIndex}][nom]" placeholder="Nom du plat" required>
-        <input name="plats[${platIndex}][prix]" type="number" step="0.01" placeholder="Prix (€)" required>
+        <input name="plats[${platIndex}][prix]" type="number" step="0.01" min="0.01" max="9999.99" placeholder="Prix (€)" required>
         <textarea name="plats[${platIndex}][description]" placeholder="Description"></textarea>
         <select name="plats[${platIndex}][type]" required>
             <option value="" selected disabled>-- Type de plat --</option>
