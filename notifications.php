@@ -47,6 +47,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($restoRefuse && $action === "accept") {
       $conn->prepare("UPDATE restaurants SET verified = 1 WHERE restaurant_id = ?")
         ->execute([$rid]);
+      fh_notifier_proprietaire($conn, (int)$restoRefuse['proprietaire_id'], "Bonne nouvelle : ton restaurant « " . $restoRefuse['nom_restaurant'] . " » a été accepté. Il est maintenant visible par tous les clients.", $rid);
       $stmtLog = $conn->prepare("INSERT INTO admin_actions (admin_id, target_user_id, target_type, target_id, action_type, raison) VALUES (?, ?, ?, ?, ?, ?)");
       $stmtLog->execute([(int)$_SESSION['user_id'], 0, 'restaurant', $rid, 'activer', 'Validation du restaurant']);
     } elseif ($restoRefuse && $action === "refuse") {
