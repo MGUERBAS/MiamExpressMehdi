@@ -78,3 +78,57 @@ function fh_notifier_proprietaire(PDO $conn, ?int $proprio_id, string $message, 
         error_log('[FoodHub] notification propriétaire : ' . $e->getMessage());
     }
 }
+
+/**
+ * Supprime un restaurant et tout ce qui en dépend : plats (et leurs entrées dans les paniers),
+ * avis, votes, favoris, images des plats et des avis. Les notifications des utilisateurs sont
+ * gardées (historique) mais détachées du restaurant et des avis supprimés.
+ * À n'appeler que pour un restaurant SANS commande (historique et factures des clients).
+ * Gère sa propre transaction : ne pas l'appeler à l'intérieur d'une autre transaction.
+ *
+ * @return bool true si la suppression a réussi
+ */
+function fh_supprimer_restaurant(PDO $conn, int $rid): bool
+{
+    // Chemins des images, effacées du disque seulement après le commit
+    $stmt = $conn->prepare("SELECT image_path FROM plats WHERE restaurant_id = ? AND image_path IS NOT NULL AND image_path <> ''");
+    $stmt->execute([$rid]);
+    $images_plats = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+    $stmt = $conn->prepare("SELECT image_path FROM avis WHERE restaurant_id = ? AND image_path IS NOT NULL AND image_path <> ''");
+    $stmt->execute([$rid]);
+    $images_avis = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+    try {
+        $conn->beginTransaction();
+        $conn->prepare("DELETE FROM panier WHERE plat_id IN (SELECT plat_id FROM plats WHERE restaurant_id = ?)")->execute([$rid]);
+        $conn->prepare("DELETE FROM plats WHERE restaurant_id = ?")->execute([$rid]);
+        $conn->prepare("DELETE FROM avis_votes WHERE avis_id IN (SELECT avis_id FROM avis WHERE restaurant_id = ?)")->execute([$rid]);
+        $conn->prepare("DELETE FROM avis WHERE restaurant_id = ?")->execute([$rid]);
+        $conn->prepare("DELETE FROM favoris WHERE restaurant_id = ?")->execute([$rid]);
+        $conn->prepare("UPDATE notifications SET restaurant_id = NULL, avis_id = NULL WHERE restaurant_id = ?")->execute([$rid]);
+        $conn->prepare("DELETE FROM restaurants WHERE restaurant_id = ?")->execute([$rid]);
+        $conn->commit();
+    } catch (Exception $e) {
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
+        error_log('[FoodHub] suppression restaurant #' . $rid . ' : ' . $e->getMessage());
+        return false;
+    }
+
+    // Images : uniquement dans leurs dossiers d'upload, jamais de remontée de répertoire
+    foreach ($images_plats as $img) {
+        $img = (string)$img;
+        if (strpos($img, 'uploads/plats/') === 0 && strpos($img, '..') === false) {
+            @unlink(__DIR__ . '/' . $img);
+        }
+    }
+    foreach ($images_avis as $img) {
+        $img = (string)$img;
+        if (strpos($img, 'uploads/avis/') === 0 && strpos($img, '..') === false) {
+            @unlink(__DIR__ . '/' . $img);
+        }
+    }
+    return true;
+}
