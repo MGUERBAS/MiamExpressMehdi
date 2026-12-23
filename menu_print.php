@@ -17,7 +17,7 @@ $stmt = $conn->prepare("
 ");
 $stmt->execute([$restaurant_id]);
 $restaurant = $stmt->fetch();
-if (!$restaurant) abort_404('restaurant');
+if (!$restaurant || !$restaurant['verified']) abort_404('restaurant');
 
 // plats (même requête que menu.php, triés par type puis nom)
 $stmt = $conn->prepare("SELECT * FROM plats WHERE restaurant_id = ? ORDER BY type_plat, nom_plat");
