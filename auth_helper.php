@@ -89,3 +89,19 @@ function fh_back_url(string $defaut): string {
     $host = parse_url($ref, PHP_URL_HOST);
     return ($host && strcasecmp($host, $_SERVER['HTTP_HOST'] ?? '') === 0) ? $ref : $defaut;
 }
+
+/**
+ * Re-vérifie le mot de passe actuel avant une action sensible (changer le mot de passe ou l'email,
+ * supprimer le compte). Limité à 5 essais / 15 min. Un compte connecté via Google dans cette session
+ * est exempté : il n'a pas forcément de mot de passe utilisable.
+ */
+function fh_verifie_mot_de_passe_actuel(PDO $conn, array $user, string $saisi): bool {
+    if (!empty($_SESSION['google_connected']) && !empty($user['google_id'])) {
+        return true;
+    }
+    require_once __DIR__ . '/rate_limit_helper.php';
+    if (!fh_check_rate_limit($conn, (int)$user['user_id'], 'reauth', 5, 900)['allowed']) {
+        return false;
+    }
+    return $saisi !== '' && password_verify($saisi, (string)$user['motdepasse']);
+}
