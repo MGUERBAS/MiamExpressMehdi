@@ -136,6 +136,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
   }
 }
+
+// Plats à recréer dans le formulaire après un refus (texte uniquement, 50 max)
+$plats_old = [];
+if ($_SERVER["REQUEST_METHOD"] === "POST" && is_array($_POST["plats"] ?? null)) {
+    foreach ($_POST["plats"] as $p) {
+        if (!is_array($p)) continue;
+        $plats_old[] = [
+            'nom' => is_string($p['nom'] ?? null) ? $p['nom'] : '',
+            'prix' => is_string($p['prix'] ?? null) ? $p['prix'] : '',
+            'description' => is_string($p['description'] ?? null) ? $p['description'] : '',
+            'type' => is_string($p['type'] ?? null) ? $p['type'] : '',
+        ];
+    }
+    $plats_old = array_slice($plats_old, 0, 50);
+}
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -171,6 +186,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     <hr>
     <h3>Plats</h3>
+    <?php if (!empty($plats_old)): ?>
+      <p>📷 Tes plats ont été conservés, mais pense à re-sélectionner leurs images (le navigateur ne peut pas les garder).</p>
+    <?php endif; ?>
     <div id="plats-container"></div>
     <button type="button" class="btn" id="add-plat">+ Ajouter un plat</button><br><br>
      <hr>
@@ -183,7 +201,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 <script>
 let platIndex = 0;
-document.getElementById("add-plat").addEventListener("click", function(){
+function addPlat(old) {
+    old = old || {};
     const container = document.getElementById("plats-container");
     const div = document.createElement("div");
     div.className = "plat-block";
@@ -211,10 +230,17 @@ document.getElementById("add-plat").addEventListener("click", function(){
     `;
     container.appendChild(div);
 
+    // valeurs à réafficher après un refus (affectées via le DOM, jamais via innerHTML)
+    div.querySelector('input[name$="[nom]"]').value = old.nom || '';
+    div.querySelector('input[name$="[prix]"]').value = old.prix || '';
+    div.querySelector('textarea').value = old.description || '';
+    if (old.type) div.querySelector('select').value = old.type;
+
     // auto-resize textarea
     const ta = div.querySelector("textarea");
     if (ta) {
         ta.style.height = 'auto';
+        if (ta.value) ta.style.height = ta.scrollHeight + 'px';
         ta.addEventListener('input', function(){ this.style.height = 'auto'; this.style.height = this.scrollHeight + 'px'; });
     }
 
@@ -253,7 +279,12 @@ document.getElementById("add-plat").addEventListener("click", function(){
     });
 
     platIndex++;
-});
+}
+
+document.getElementById("add-plat").addEventListener("click", function(){ addPlat(); });
+
+// Recrée les plats saisis avant un refus du formulaire
+<?= json_encode($plats_old, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>.forEach(addPlat);
 </script>
 
 <style>
