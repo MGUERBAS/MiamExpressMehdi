@@ -13,12 +13,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
         echo json_encode(['success' => false, 'error' => 'Jeton CSRF invalide']);
         exit;
     }
-    $id = (int) $_POST['annonce_id'];
-    $field = $_POST['field']; // 'titre' ou 'message'
-    $value = trim($_POST['value']);
+    $id = (int) ($_POST['annonce_id'] ?? 0);
+    $field = (string) ($_POST['field'] ?? ''); // 'titre' ou 'message'
+    $value = trim((string) ($_POST['value'] ?? ''));
 
-    if (empty($value)) {
+    if ($value === '') {
         echo json_encode(['success' => false, 'error' => 'Le champ ne peut pas être vide']);
+        exit;
+    }
+
+    if (($field === 'titre' && mb_strlen($value) > 255) || ($field === 'message' && mb_strlen($value) > 2000)) {
+        echo json_encode(['success' => false, 'error' => 'Texte trop long (titre : 255 caractères max, message : 2000 max)']);
         exit;
     }
 
