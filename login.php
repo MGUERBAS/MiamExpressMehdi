@@ -139,7 +139,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['ajax_forgot'])) {
                 exit;
             } else {
                 $error = "Identifiants incorrects.";
-                $conn->prepare("INSERT INTO tentatives_conn (ip, email, attempt_time) VALUES (?, ?, NOW())")->execute([$ip, $email]);
+                $conn->prepare("INSERT INTO tentatives_conn (ip, email, attempt_time) VALUES (?, ?, NOW())")->execute([$ip, mb_substr($email, 0, 255)]);
             }
         }
     }
