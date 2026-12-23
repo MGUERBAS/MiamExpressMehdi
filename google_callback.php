@@ -107,6 +107,13 @@ if (!$google_email_verifie) {
     exit;
 }
 
+// users.email est limité à 100 caractères
+if (mb_strlen($google_email) > 100) {
+    $_SESSION['error_login'] = "❌ Ton adresse email Google est trop longue pour FoodHub (100 caractères maximum).";
+    header('Location: login.php');
+    exit;
+}
+
 // connexion ou création de compte
 try {
     // cas 1 : un compte FoodHub existe déjà avec ce google_id
