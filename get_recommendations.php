@@ -59,6 +59,7 @@ $sql = "
     WHERE cp1.plat_id = ?
       AND cp2.plat_id != ?
       AND p2.restaurant_id = ?
+      AND p2.disponible = 1
     GROUP BY p2.plat_id
     HAVING frequency >= 3
     ORDER BY frequency DESC
