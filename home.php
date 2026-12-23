@@ -498,7 +498,7 @@ require_once 'welcome_animation.php';
                 </div>
               </div>
               <p class="restaurant-category"><?= htmlspecialchars($resto['categorie']) ?></p>
-              <p class="restaurant-description"><?= htmlspecialchars(substr($resto['description_resto'], 0, 100)) ?>...</p>
+              <p class="restaurant-description"><?= htmlspecialchars(mb_substr($resto['description_resto'], 0, 100)) ?><?= mb_strlen($resto['description_resto']) > 100 ? '...' : '' ?></p>
               <p class="restaurant-address">📍 <?= htmlspecialchars($resto['adresse']) ?></p>
               <a href="/menu.php?restaurant_id=<?= $resto['restaurant_id'] ?>" class="restaurant-btn">Voir le menu</a>
             </div>
