@@ -2307,7 +2307,7 @@ window.addEventListener('pageshow', function(event) {
 </script>
 
 <script src="assets/three.min.js"></script>
-<script src="assets\vanta.waves.min.js"></script>
+<script src="assets/vanta.waves.min.js"></script>
 
 <script>
 window.initHomeVanta = function () {
