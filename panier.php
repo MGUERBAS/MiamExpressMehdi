@@ -41,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['plat_id']) && !isset(
     $stmt = $conn->prepare("
         SELECT 1 FROM plats pl
         JOIN restaurants r ON r.restaurant_id = pl.restaurant_id
-        WHERE pl.plat_id = ? AND r.verified = 1 AND r.ouvert = 1
+        WHERE pl.plat_id = ? AND pl.disponible = 1 AND r.verified = 1 AND r.ouvert = 1
     ");
     $stmt->execute([$plat_id]);
     if (!$stmt->fetchColumn()) {
