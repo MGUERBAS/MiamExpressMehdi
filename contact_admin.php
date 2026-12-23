@@ -26,11 +26,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
         $error = 'Jeton CSRF invalide.';
     } else {
-    // -- Anti-flood : 1 message toutes les 5 minutes --
-    $rl = fh_check_rate_limit($conn, (int)$_SESSION['user_id'], 'contact_admin', 1, 300);
-    if (!$rl['allowed']) {
-        $error = "⏳ Tu as déjà envoyé un message récemment. Merci de patienter " . fh_format_attente($rl['attendre']) . " avant d'en renvoyer un.";
-    } else {
     $nom = trim($_POST['nom'] ?? '');
     $email = $mon_email; // email du compte connecté
     $sujet = trim($_POST['sujet'] ?? '');
@@ -50,6 +45,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = "Le message est trop long (5000 caractères max).";
     } elseif (strlen($contenu) < 10) {
         $error = "Le message doit contenir au moins 10 caractères.";
+    // -- Anti-flood : 1 message toutes les 5 minutes (après validation, pour ne pas consommer le quota sur un formulaire invalide) --
+    } elseif (!($rl = fh_check_rate_limit($conn, (int)$_SESSION['user_id'], 'contact_admin', 1, 300))['allowed']) {
+        $error = "⏳ Tu as déjà envoyé un message récemment. Merci de patienter " . fh_format_attente($rl['attendre']) . " avant d'en renvoyer un.";
     } else {
         try {
             // Toujours sauvegarder dans la BDD (pour le panneau admin)
@@ -90,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     }
     }
-}
+
 
 // Récupérer le message de succès depuis la session
 if (isset($_SESSION['contact_success'])) {
