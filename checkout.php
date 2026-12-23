@@ -103,16 +103,20 @@ if ($discount_amount <= 0) {
 
 $final_total = max(0, $total - $discount_amount);
 
-// Numéro utilisateur pour cette commande
-$stmt = $conn->prepare("SELECT MAX(numero_utilisateur) AS max_num FROM commandes WHERE user_id = ?");
-$stmt->execute([$uid]);
-$maxNum = $stmt->fetch()['max_num'] ?? 0;
-$numero_utilisateur = $maxNum + 1;
+
 
 // Transaction pour garantir la cohérence
 $conn->beginTransaction();
 
 try {
+    // Numéro utilisateur pour cette commande : on verrouille la ligne de l'utilisateur
+    // pour que deux commandes simultanées ne reçoivent jamais le même numéro
+    $conn->prepare("SELECT user_id FROM users WHERE user_id = ? FOR UPDATE")->execute([$uid]);
+    $stmt = $conn->prepare("SELECT MAX(numero_utilisateur) AS max_num FROM commandes WHERE user_id = ?");
+    $stmt->execute([$uid]);
+    $maxNum = $stmt->fetch()['max_num'] ?? 0;
+    $numero_utilisateur = $maxNum + 1;
+
     // INSERT unique dans commandes — le montant de solde utilisé sera choisi à l'étape paiement_simule.php
     $stmt = $conn->prepare("INSERT INTO commandes (user_id, numero_utilisateur, montant_total, montant_reduction, montant_solde_utilise, coupon_id, mode_paiement, date_commande, statut) VALUES (?, ?, ?, ?, 0, ?, ?, NOW(), 'en_attente')");
     $stmt->execute([$uid, $numero_utilisateur, $final_total, $discount_amount, $coupon_id, $mode]);
