@@ -77,8 +77,8 @@ $error = "";
 
     if ($titre === '' || $texte === '') {
         $error = "❌ Le titre et le message sont requis.";
-    } elseif (mb_strlen($titre) > 100 || mb_strlen($texte) > 1000) {
-        $error = "❌ Titre (100 caractères max) ou message (1000 caractères max) trop long.";
+    } elseif (mb_strlen($titre) > 255 || mb_strlen($texte) > 2000) {
+        $error = "❌ Titre (255 caractères max) ou message (2000 caractères max) trop long.";
     } elseif (!$d1 || !$d2 || $d1->format('Y-m-d H:i:s') !== $date_debut || $d2->format('Y-m-d H:i:s') !== $date_fin) {
         $error = "❌ Dates invalides.";
     } elseif ($d2 <= $d1) {
