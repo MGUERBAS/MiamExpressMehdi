@@ -526,7 +526,8 @@ CREATE TABLE `users` (
   `type_compte` enum('client','proprietaire') DEFAULT 'client',
   `date_creation` timestamp NULL DEFAULT current_timestamp(),
   `derniere_connexion` datetime DEFAULT NULL,
-  `role` varchar(32) DEFAULT NULL
+  `role` varchar(32) DEFAULT NULL,
+  `session_version` int(11) NOT NULL DEFAULT 0 COMMENT 'Incrémenté à chaque changement de mot de passe : invalide les sessions des autres appareils'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
