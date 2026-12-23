@@ -42,7 +42,7 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
 
 /* Plats (nom), uniquement ceux appartenant à des restaurants vérifiés */
 $stmt = $conn->prepare("
-    SELECT p.plat_id, p.nom_plat, p.restaurant_id, r.nom_restaurant
+    SELECT p.plat_id, p.nom_plat, p.restaurant_id, p.disponible, r.nom_restaurant
     FROM plats p
     JOIN restaurants r ON p.restaurant_id = r.restaurant_id
     WHERE r.verified = 1
@@ -55,7 +55,7 @@ foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
     $results[] = [
         'type'     => 'plat',
         'label'    => $p['nom_plat'],
-        'sublabel' => $p['nom_restaurant'],
+        'sublabel' => $p['nom_restaurant'] . ((int)$p['disponible'] ? '' : ' · ⛔ Indisponible'),
         'url'      => 'menu.php?restaurant_id=' . (int)$p['restaurant_id'] . '#plat-' . (int)$p['plat_id'],
     ];
 }
