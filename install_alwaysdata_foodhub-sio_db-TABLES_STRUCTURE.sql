@@ -3,9 +3,9 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: mysql-foodhub-sio.alwaysdata.net
--- Generation Time: Oct 15, 2026 at 07:04 PM
--- Server version: 11.4.13-MariaDB
--- PHP Version: 8.4.26
+-- Generation Time: Dec 23, 2026 at 04:24 AM
+-- Server version: 11.4.14-MariaDB
+-- PHP Version: 8.4.29
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;

@@ -63,17 +63,26 @@ $error = "";
                 exit;
             }
         }
-    $titre = trim($_POST['titre']);
-    $texte = trim($_POST['message']);
-    $date_debut = $_POST['date_debut'];
-    $date_fin = $_POST['date_fin'];
+    $titre = trim($_POST['titre'] ?? '');
+    $texte = trim($_POST['message'] ?? '');
+    $date_debut = $_POST['date_debut'] ?? '';
+    $date_fin = $_POST['date_fin'] ?? '';
 
     // Correction format datetime-local → MySQL
     $date_debut = str_replace('T', ' ', $date_debut) . ':00';
     $date_fin = str_replace('T', ' ', $date_fin) . ':00';
 
-    if (empty($titre) || empty($texte)) {
+    $d1 = DateTime::createFromFormat('Y-m-d H:i:s', $date_debut);
+    $d2 = DateTime::createFromFormat('Y-m-d H:i:s', $date_fin);
+
+    if ($titre === '' || $texte === '') {
         $error = "❌ Le titre et le message sont requis.";
+    } elseif (mb_strlen($titre) > 100 || mb_strlen($texte) > 1000) {
+        $error = "❌ Titre (100 caractères max) ou message (1000 caractères max) trop long.";
+    } elseif (!$d1 || !$d2 || $d1->format('Y-m-d H:i:s') !== $date_debut || $d2->format('Y-m-d H:i:s') !== $date_fin) {
+        $error = "❌ Dates invalides.";
+    } elseif ($d2 <= $d1) {
+        $error = "❌ La date de fin doit être après la date de début.";
     } else {
         $stmt = $conn->prepare("
             INSERT INTO annonces (titre, message, date_debut, date_fin)
