@@ -62,6 +62,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $conn->beginTransaction();
         $conn->prepare("DELETE FROM plats WHERE restaurant_id = ?")->execute([$rid]);
         $conn->prepare("DELETE FROM restaurants WHERE restaurant_id = ?")->execute([$rid]);
+        $conn->prepare("UPDATE notifications SET restaurant_id = NULL WHERE restaurant_id = ?")->execute([$rid]);
         $conn->commit();
       } catch (Exception $e) {
         if ($conn->inTransaction()) { $conn->rollBack(); }
