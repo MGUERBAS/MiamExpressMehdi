@@ -29,6 +29,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $desc = trim($_POST["description_resto"] ?? "");
     $plats = is_array($_POST["plats"] ?? null) ? $_POST["plats"] : [];
 
+    // Validation des plats : on refuse l'envoi plutôt que d'ignorer silencieusement un plat invalide
+    $plat_erreur = "";
+    $num_plat = 0;
+    foreach ($plats as $p) {
+        $num_plat++;
+        $p_nom_v = (is_array($p) && is_string($p["nom"] ?? "")) ? trim($p["nom"] ?? "") : "";
+        $p_prix_v = is_array($p) ? (float)($p["prix"] ?? 0) : 0;
+        $p_desc_v = (is_array($p) && is_string($p["description"] ?? "")) ? trim($p["description"] ?? "") : null;
+        if ($p_nom_v === "" || mb_strlen($p_nom_v) > 100 || $p_prix_v <= 0 || $p_prix_v > 9999.99 || $p_desc_v === null || mb_strlen($p_desc_v) > 1000) {
+            $plat_erreur = "Plat n°" . $num_plat . " invalide : nom requis (100 caractères max), prix entre 0,01 et 9999,99 € et description de 1000 caractères max. Le restaurant n'a pas été ajouté.";
+            break;
+        }
+    }
+
     if ($nom === "" || mb_strlen($nom) > 55) {
         $msg = "Nom du restaurant requis (55 caractères max).";
     } elseif (mb_strlen($adresse) > 255 || mb_strlen($categorie) > 50 || mb_strlen($desc) > 2000) {
@@ -37,6 +51,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $msg = "Coordonnées GPS invalides.";
     } elseif (count($plats) > 50) {
         $msg = "50 plats maximum par envoi.";
+    } elseif ($plat_erreur !== "") {
+        $msg = $plat_erreur;
     } else {
         // Pré-vérification contenu (sans insertion en BDD)
         $plats_pour_check = [];
