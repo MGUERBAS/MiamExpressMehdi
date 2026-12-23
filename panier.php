@@ -86,7 +86,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['vider_panier'])) {
 
 // Récupérer items AVANT de traiter le coupon
 $stmt = $conn->prepare("
-  SELECT p.panier_id, pl.plat_id, pl.nom_plat AS plat_nom, pl.prix, p.quantite, r.nom_restaurant AS resto_nom, r.restaurant_id
+  SELECT p.panier_id, pl.plat_id, pl.nom_plat AS plat_nom, pl.prix, p.quantite, r.nom_restaurant AS resto_nom, r.restaurant_id,
+         pl.disponible, r.verified, r.ouvert
   FROM panier p
   JOIN plats pl ON p.plat_id = pl.plat_id
   JOIN restaurants r ON pl.restaurant_id = r.restaurant_id
@@ -201,6 +202,22 @@ $solde_utilisateur = (float)($user['solde'] ?? 0);
   <meta charset="utf-8">
   <title>Panier</title>
   <link rel="stylesheet" href="assets/style.css">
+  <style>
+    /* Article du panier qui ne peut pas être commandé (plat indisponible ou restaurant fermé) */
+    tr.ligne-indisponible td { opacity: 0.55; }
+    tr.ligne-indisponible td:last-child { opacity: 1; } /* le bouton Supprimer reste bien visible */
+    .badge-indisponible {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 2px 8px;
+      border-radius: 8px;
+      background: rgba(158, 158, 158, 0.3);
+      color: #555;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+  </style>
   <?php include 'sidebar.php'; ?>
 </head>
 <body>
@@ -227,8 +244,14 @@ $solde_utilisateur = (float)($user['solde'] ?? 0);
       <table>
         <tr><th>Plat</th><th>Restaurant</th><th>Quantité</th><th>Prix</th><th>Sous-total</th><th></th></tr>
         <?php foreach ($items as $it): ?>
-          <tr>
-            <td><?= htmlspecialchars($it['plat_nom']) ?></td>
+          <?php $it_indispo = !(int)$it['disponible'] || !(int)$it['verified'] || !(int)$it['ouvert']; ?>
+          <tr class="<?= $it_indispo ? 'ligne-indisponible' : '' ?>">
+            <td>
+              <?= htmlspecialchars($it['plat_nom']) ?>
+              <?php if ($it_indispo): ?>
+                <span class="badge-indisponible"><?= !(int)$it['disponible'] ? '⛔ Indisponible' : '⛔ Restaurant fermé' ?></span>
+              <?php endif; ?>
+            </td>
             <td><?= htmlspecialchars($it['resto_nom']) ?></td>
             <td>
               <input type="number" min="1" value="<?= (int)$it['quantite'] ?>" 
