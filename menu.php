@@ -153,6 +153,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($uid === (int)$comment['user_id'] || $isOwner) {
                 $stmt3 = $conn->prepare("DELETE FROM avis_votes WHERE avis_id=?");
                 $stmt3->execute([$cid]);
+                // On garde les notifications (historique) mais on les détache du commentaire supprimé
+                $conn->prepare("UPDATE notifications SET avis_id = NULL WHERE avis_id=?")->execute([$cid]);
                 $stmt4 = $conn->prepare("DELETE FROM avis WHERE avis_id=?");
                 $stmt4->execute([$cid]);
                 // Supprimer aussi l'image jointe (uniquement dans uploads/avis/)
