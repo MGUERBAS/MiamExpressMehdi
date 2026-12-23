@@ -43,56 +43,10 @@ foreach ($items as $item) {
     $sous_total += $item['prix_unitaire'] * $item['quantite'];
 }
 
-if ($format === 'csv') {
-    // Export CSV (non utilisé dans la version finale du site car trop compliqué à mettre en page proporement)
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="facture_' . $commande['numero_utilisateur'] . '.csv"');
-    
-    $output = fopen('php://output', 'w');
-    
-    // BOM UTF-8 pour Excel
-    fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
-    
-    // En-tête
-    fputcsv($output, ['FACTURE FOODHUB'], ';');
-    fputcsv($output, [''], ';');
-    fputcsv($output, ['Commande n°', $commande['numero_utilisateur']], ';');
-    fputcsv($output, ['Date', $commande['date_commande']], ';');
-    fputcsv($output, ['Client', $commande['nom_user']], ';');
-    fputcsv($output, ['Email', $commande['email']], ';');
-    fputcsv($output, ['Téléphone', $commande['telephone']], ';');
-    fputcsv($output, ['Adresse', $commande['adresse_livraison']], ';');
-    fputcsv($output, ['Mode de paiement', $commande['mode_paiement']], ';');
-    fputcsv($output, [''], ';');
-    
-    // Articles
-    fputcsv($output, ['Article', 'Restaurant', 'Prix unitaire', 'Quantité', 'Total'], ';');
-    foreach ($items as $item) {
-        fputcsv($output, [
-            $item['nom_plat'],
-            $item['nom_restaurant'],
-            number_format($item['prix_unitaire'], 2) . ' €',
-            $item['quantite'],
-            number_format($item['prix_unitaire'] * $item['quantite'], 2) . ' €'
-        ], ';');
-    }
-    
-    fputcsv($output, [''], ';');
-    fputcsv($output, ['Sous-total', '', '', '', number_format($sous_total, 2) . ' €'], ';');
-    
-    if ($commande['montant_reduction'] > 0) {
-        $coupon_text = $commande['code_reduction'] ? ' (Code: ' . $commande['code_reduction'] . ')' : '';
-        fputcsv($output, ['Réduction' . $coupon_text, '', '', '', '-' . number_format($commande['montant_reduction'], 2) . ' €'], ';');
-    }
-    
-    fputcsv($output, ['TOTAL', '', '', '', number_format($commande['montant_total'], 2) . ' €'], ';');
-    
-    fclose($output);
-    exit;
-    
-} elseif ($format === 'pdf') {
+if ($format === 'pdf') {
     // Export PDF (version HTML simple)
     header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-cache, no-store, must-revalidate');
     ?>
     <!DOCTYPE html>
     <html lang="fr">
