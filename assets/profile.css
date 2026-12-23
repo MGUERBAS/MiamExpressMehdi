@@ -113,14 +113,18 @@
   line-height: 1.5;
   margin: 0 !important;
 }
-.change-email-form input[type="email"] {
+.change-email-form input[type="email"],
+.change-email-form input[type="password"],
+form[action="delete_account.php"] input[type="password"] {
   width: 100%; padding: 10px 14px; border-radius: 10px;
   border: 1px solid rgba(124,198,230,0.4);
   background: rgba(255,255,255,0.55);
   font-family: 'HSR', sans-serif; font-size: 0.95rem;
   outline: none; box-sizing: border-box; transition: all 0.3s ease; color: #222;
 }
-.change-email-form input[type="email"]:focus {
+.change-email-form input[type="email"]:focus,
+.change-email-form input[type="password"]:focus,
+form[action="delete_account.php"] input[type="password"]:focus {
   border-color: #7cc6e6; background: rgba(255,255,255,0.8);
   box-shadow: 0 0 8px rgba(124,198,230,0.3);
     transform: scale(1.013);
