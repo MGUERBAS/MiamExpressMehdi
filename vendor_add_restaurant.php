@@ -17,6 +17,11 @@ $owner_id = (int)$_SESSION["user_id"];
 $msg = $_SESSION['msg'] ?? "";
 unset($_SESSION['msg']);
 
+// Valeur à réafficher dans le formulaire après un refus (texte uniquement, échappé)
+function vendor_old(string $k): string {
+    return htmlspecialchars(is_string($_POST[$k] ?? null) ? $_POST[$k] : '', ENT_QUOTES, 'UTF-8');
+}
+
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
   if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
     $msg = 'Jeton CSRF invalide.';
@@ -157,12 +162,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 <form method="post" class="form" id="restaurant-form" enctype="multipart/form-data">
   <?= fh_csrf_field() ?>
-    <input name="nom_restaurant" placeholder="Nom du restaurant" maxlength="55" required>
-    <input name="adresse" placeholder="Adresse" data-address-autocomplete data-lat="[name=latitude]" data-lng="[name=longitude]">
-    <input name="latitude" placeholder="Latitude">
-    <input name="longitude" placeholder="Longitude">
-    <input name="categorie" placeholder="Catégorie (ex: Italien)">
-    <textarea name="description_resto" placeholder="Décrivez votre restaurant"></textarea>
+    <input name="nom_restaurant" placeholder="Nom du restaurant" maxlength="55" required value="<?= vendor_old('nom_restaurant') ?>">
+    <input name="adresse" placeholder="Adresse" data-address-autocomplete data-lat="[name=latitude]" data-lng="[name=longitude]" value="<?= vendor_old('adresse') ?>">
+    <input name="latitude" placeholder="Latitude" value="<?= vendor_old('latitude') ?>">
+    <input name="longitude" placeholder="Longitude" value="<?= vendor_old('longitude') ?>">
+    <input name="categorie" placeholder="Catégorie (ex: Italien)" value="<?= vendor_old('categorie') ?>">
+    <textarea name="description_resto" placeholder="Décrivez votre restaurant"><?= vendor_old('description_resto') ?></textarea>
 
     <hr>
     <h3>Plats</h3>
