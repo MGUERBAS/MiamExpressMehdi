@@ -44,15 +44,25 @@ if ($status === 'form' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (strlen($new_pass) < 6) {
       $errors[] = "Le mot de passe doit contenir au moins 6 caractères.";
     }
+    if (strlen($new_pass) > 72) {
+      $errors[] = "Le mot de passe ne doit pas dépasser 72 caractères.";
+    }
     if ($new_pass !== $confirm_pass) {
       $errors[] = "Les mots de passe ne correspondent pas.";
     }
 
     if (empty($errors)) {
-      $hash = password_hash($new_pass, PASSWORD_DEFAULT);
-      $conn->prepare("UPDATE users SET motdepasse = ? WHERE user_id = ?")->execute([$hash, $row['user_id']]);
-      $conn->prepare("UPDATE email_tokens SET used = 1 WHERE token_id = ?")->execute([$row['token_id']]);
-      $status = 'success';
+      // On consomme le lien de façon atomique : un seul usage possible, même en cas de double envoi
+      $consume = $conn->prepare("UPDATE email_tokens SET used = 1 WHERE token_id = ? AND used = 0");
+      $consume->execute([$row['token_id']]);
+
+      if ($consume->rowCount() === 0) {
+        $status = 'expired';
+      } else {
+        $hash = password_hash($new_pass, PASSWORD_DEFAULT);
+        $conn->prepare("UPDATE users SET motdepasse = ? WHERE user_id = ?")->execute([$hash, $row['user_id']]);
+        $status = 'success';
+      }
     }
   }
 }
