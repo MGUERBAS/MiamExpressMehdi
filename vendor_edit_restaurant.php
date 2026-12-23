@@ -159,6 +159,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_restaurant']))
         } else {
             $msg = "Restaurant mis à jour.";
         }
+
+        // Disponibilité des plats (toggles rattachés au formulaire via form="restaurant-form")
+        if (isset($_POST['plats_dispo_envoye'])) {
+            $dispo_post = is_array($_POST['plats_dispo'] ?? null) ? $_POST['plats_dispo'] : [];
+            $updDispo = $conn->prepare("UPDATE plats SET disponible = ? WHERE plat_id = ? AND restaurant_id = ?");
+            foreach ($plats as $p_dispo) {
+                $pid_dispo = (int)$p_dispo['plat_id'];
+                $nouvelle_dispo = isset($dispo_post[$pid_dispo]) ? 1 : 0;
+                if ($nouvelle_dispo !== (int)($p_dispo['disponible'] ?? 1)) {
+                    $updDispo->execute([$nouvelle_dispo, $pid_dispo, $rid]);
+                }
+            }
+        }
     }
 
         $check->execute([$rid, $owner_id]);
@@ -292,15 +305,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_plat_type'])) 
     exit;
 }
 
-// rendre un plat disponible / indisponible (sans le supprimer)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['toggle_plat_dispo'])) {
-    $pid = (int)$_POST['plat_id'];
-    $stmt = $conn->prepare("UPDATE plats SET disponible = 1 - disponible WHERE plat_id=? AND restaurant_id=?");
-    $stmt->execute([$pid, $rid]);
-    $_SESSION['msg'] = $stmt->rowCount() > 0 ? "Disponibilité du plat mise à jour." : "Plat introuvable.";
-    header('Location: vendor_edit_restaurant.php?restaurant_id=' . $rid);
-    exit;
-}
 
 // ajouter/remplacer image d'un plat existant
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_plat_image'])) {
@@ -433,6 +437,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
 <form method="post" class="form" id="restaurant-form">
   <input type="hidden" name="restaurant_id" value="<?= (int)$resto['restaurant_id'] ?>">
   <input type="hidden" name="update_restaurant" value="1">
+  <input type="hidden" name="plats_dispo_envoye" value="1">
   <?= fh_csrf_field() ?>
     <label>Nom du restaurant</label>
     <input name="nom_restaurant" maxlength="55" value="<?= htmlspecialchars($resto['nom_restaurant']) ?>"><br>
@@ -555,16 +560,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
             </select>
         </form>
 
-        <!-- Disponibilité du plat -->
-        <form method="post" style="margin:8px 0;">
-            <input type="hidden" name="restaurant_id" value="<?= (int)$resto['restaurant_id'] ?>">
-            <input type="hidden" name="plat_id" value="<?= (int)$p['plat_id'] ?>">
-            <input type="hidden" name="toggle_plat_dispo" value="1">
-          <?= fh_csrf_field() ?>
-            <button type="submit" class="btn-img-del" style="background:<?= ($p['disponible'] ?? 1) ? '#4CAF50' : '#9e9e9e' ?>;">
-                <?= ($p['disponible'] ?? 1) ? '✅ Disponible — rendre indisponible' : '⛔ Indisponible — rendre disponible' ?>
-            </button>
-        </form>
+        <!-- Disponibilité du plat (enregistrée avec la barre « Enregistrer ») -->
+        <label class="toggle-dispo-plat" for="dispo-<?= (int)$p['plat_id'] ?>">
+            <span class="toggle-dispo-texte">Disponible à la commande</span>
+            <div class="toggle-wrapper">
+                <input type="checkbox" form="restaurant-form" name="plats_dispo[<?= (int)$p['plat_id'] ?>]" value="1"
+                       id="dispo-<?= (int)$p['plat_id'] ?>" class="toggle-checkbox" <?= ($p['disponible'] ?? 1) ? 'checked' : '' ?>>
+                <span class="toggle-slider"></span>
+            </div>
+        </label>
 
         <!-- Image actuelle du plat -->
         <?php if (!empty($p['image_path']) && file_exists($p['image_path'])): ?>
@@ -1086,6 +1090,24 @@ a:not(title):hover { color: var(--accent-dark); }
     box-shadow: 0 4px 14px rgba(76,175,80,0.4);
 }
 .toggle-checkbox:checked + .toggle-slider::before { transform: translateX(26px); }
+
+/* Toggle disponibilité d'un plat (même style que l'ouverture du restaurant, en plus compact) */
+.toggle-dispo-plat {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin: 10px 0;
+    padding: 0.6rem 1rem;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 0.8rem;
+    box-shadow: 0 4px 9px rgba(0,0,0,0.2);
+    cursor: pointer;
+    transition: background 0.3s ease;
+}
+.toggle-dispo-plat:hover { background: rgba(255,255,255,0.25); }
+.toggle-dispo-texte { font-weight: 700; color: #222; font-size: 0.92rem; }
 
 .form select{
   -webkit-backdrop-filter: blur(16px);
