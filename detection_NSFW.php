@@ -331,8 +331,15 @@ function fh_check_content(string $text): array
     $matches = [];
 
     // ── 1. Vérification des mots interdits ──────────────────────────────────
+    // Les variantes accentuées (« crétin » / « cretin ») donnent le même mot normalisé :
+    // on ne le compte qu'une fois, sinon son score est doublé.
+    $mots_deja_vus = [];
     foreach ($banned as $word => $word_score) {
         $word_norm = fh_normalize($word);
+        if (isset($mots_deja_vus[$word_norm])) {
+            continue;
+        }
+        $mots_deja_vus[$word_norm] = true;
 
         // Chercher dans le texte normalisé (avec espaces)
         $found_in_text    = fh_word_in_text($word_norm, $normalized);
