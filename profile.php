@@ -5,6 +5,8 @@ require_once 'db/config.php';
 require_once 'upload_helper.php';
 require_once 'csrf_helper.php';
 require_once __DIR__ . '/auth_helper.php';
+require_once __DIR__ . '/rate_limit_helper.php';
+
 if (!isset($_SESSION['user_id'])) { 
   header('Location: login.php'); 
   exit; 
@@ -44,7 +46,9 @@ if ($user['type_compte'] === 'proprietaire' && !fh_is_admin($conn)) {
 
 $couleur_vanta_public = $user['couleur_vanta'] ?? '#7cc6e6';
 
-//  AJAX : Renvoyer l'email de vérification
+$besoin_mdp_actuel = empty($_SESSION['google_connected']) || empty($user['google_id']);
+
+// AJAX : Renvoyer l'email de vérification
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_resend_verify'])) {
     header('Content-Type: application/json; charset=utf-8');
   require_once 'mail_helper.php';
@@ -52,6 +56,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_resend_verify'])
     echo json_encode(['success' => false, 'error' => 'Jeton CSRF invalide']);
     exit;
   }
+  $rl = fh_check_rate_limit($conn, $uid, 'envoi_mail_verif', 3, 3600);
+    if (!$rl['allowed']) {
+        echo json_encode(['success' => false, 'error' => 'Trop de demandes. Réessaie dans ' . fh_format_attente($rl['attendre']) . '.']);
+        exit;
+    }
+
     $sent = fh_send_verify_email($conn, $uid, $user['nom_user'], $user['email']);
     echo json_encode(['success' => $sent]);
     exit;
@@ -65,9 +75,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_change_email']))
     echo json_encode(['success' => false, 'error' => 'Jeton CSRF invalide']);
     exit;
   }
+    if (!fh_verifie_mot_de_passe_actuel($conn, $user, (string)($_POST['current_password'] ?? ''))) {
+        echo json_encode(['success' => false, 'error' => 'Mot de passe actuel incorrect (ou trop de tentatives, réessaie dans quelques minutes).']);
+        exit;
+    }
 
-    $new_email    = trim($_POST['new_email']    ?? '');
-    $is_fictif    = (int)($_POST['is_fictif']   ?? 0);
+    $new_email = trim($_POST['new_email']    ?? '');
+    $is_fictif = (int)($_POST['is_fictif']   ?? 0);
 
     if (!filter_var($new_email, FILTER_VALIDATE_EMAIL)) {
         echo json_encode(['success' => false, 'error' => 'Email invalide.']);
@@ -92,7 +106,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_change_email']))
         echo json_encode(['success' => true, 'fictif' => true]);
     } else {
         // Email réel : on envoie un lien de confirmation vers le NOUVEL email
-        $sent = fh_send_verify_email($conn, $uid, $user['nom_user'], $new_email, 'verify', $new_email);
+        $rl = fh_check_rate_limit($conn, $uid, 'envoi_mail_verif', 3, 3600);
+        if (!$rl['allowed']) {
+        echo json_encode(['success' => false, 'error' => 'Trop de demandes. Réessaie dans ' . fh_format_attente($rl['attendre']) . '.']);
+        exit;
+        }
+        $sent = fh_send_verify_email($conn, $uid, $user['nom_user'], $new_email, 'change', $new_email);
         // On met aussi à jour email_fictif = 0 dès maintenant (en attente de vérif)
         $conn->prepare("UPDATE users SET email_fictif = 0, email_verifie = 0 WHERE user_id = ?")->execute([$uid]);
         echo json_encode(['success' => $sent, 'fictif' => false]);
@@ -140,12 +159,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $new_pass = $_POST['motdepasse'] ?? '';
         $confirm_pass = $_POST['confirm_motdepasse'] ?? '';
 
+        $mdp_actuel = $_POST['mdp_actuel'] ?? '';
+        if (!preg_match('/^#[0-9a-fA-F]{6}$/', $couleur_vanta_form)) {
+            $couleur_vanta_form = '#7cc6e6';
+        }
+
         if ($nom === '') $errors[] = "Nom requis.";
         if (mb_strlen($nom) > 45) $errors[] = "Le nom ne doit pas dépasser 45 caractères.";
         if (preg_match('~https?://|www\.|[a-z0-9-]+\.(cc|com|net|ru|top|xyz|io)\b~i', $nom)) $errors[] = "Le nom ne peut pas contenir de lien.";
+
+        if (mb_strlen($tel) > 20 || mb_strlen($adresse) > 255) $errors[] = "Téléphone ou adresse trop long.";
+        if (mb_strlen($description) > 1000) $errors[] = "La description ne doit pas dépasser 1000 caractères.";
         if ($new_pass !== '') {
             if ($new_pass !== $confirm_pass) $errors[] = "Les mots de passe ne correspondent pas.";
-            elseif (strlen($new_pass) < 6) $errors[] = "Mot de passe trop court (6+).";
+            elseif (strlen($new_pass) < 8 || strlen($new_pass) > 72) $errors[] = "Le mot de passe doit contenir entre 8 et 72 caractères.";
+            elseif (!fh_verifie_mot_de_passe_actuel($conn, $user, $mdp_actuel)) $errors[] = "Mot de passe actuel incorrect (ou trop de tentatives, réessaie dans quelques minutes).";
         }
 
         // Upload photo (sécurisé)
@@ -296,6 +324,9 @@ if ($row_pending && !$user['email_fictif']) $pending_email = $row_pending['new_e
           <span>Mon nouvel email est fictif / temporaire (pas de confirmation envoyée)</span>
         </label>
 
+        <?php if ($besoin_mdp_actuel): ?>
+        <input type="password" id="current-password-email" placeholder="Mot de passe actuel" autocomplete="current-password">
+        <?php endif; ?>
         <button type="button" class="btn-change-email" id="btn-change-email">
           Enregistrer la nouvelle adresse
         </button>
@@ -350,6 +381,9 @@ if ($row_pending && !$user['email_fictif']) $pending_email = $row_pending['new_e
     <?php else: ?>
       <p>Changer le mot de passe (laisser vide pour garder l'actuel)</p>
     <?php endif; ?>
+    <?php if ($besoin_mdp_actuel): ?>
+    <input type="password" name="mdp_actuel" placeholder="Mot de passe actuel (requis pour changer le mot de passe)" autocomplete="current-password"><br>
+    <?php endif; ?>
     <input type="password" name="motdepasse" placeholder="<?= !empty($user['google_id']) ? 'Définir ou changer le mot de passe' : 'Nouveau mot de passe' ?>"><br>
     <input type="password" name="confirm_motdepasse" placeholder="Confirmer le mot de passe"><br>
   </form>
@@ -372,6 +406,9 @@ if ($row_pending && !$user['email_fictif']) $pending_email = $row_pending['new_e
   <?php if ($user['user_id'] != 1): ?>
   <form method="post" action="delete_account.php" onsubmit="return confirm('Tu es sûr ? Cette action est IRRÉVERSIBLE.')">
     <?= fh_csrf_field() ?>
+    <?php if ($besoin_mdp_actuel): ?>
+    <input type="password" name="mdp_actuel" placeholder="Mot de passe actuel" autocomplete="current-password" required>
+    <?php endif; ?>
     <button class="btn-del" type="submit">Supprimer mon compte</button>
   </form>
   <?php else: ?>
@@ -465,8 +502,9 @@ document.getElementById('btn-change-email')?.addEventListener('click', async fun
   try {
     const fd = new FormData();
     fd.append('ajax_change_email', '1');
-    fd.append('new_email',  newEmail);
-    fd.append('is_fictif',  isFictif);
+    fd.append('new_email', newEmail);
+    fd.append('is_fictif', isFictif);
+    fd.append('current_password', document.getElementById('current-password-email')?.value || '');
     const csrfEl2 = document.querySelector('input[name="csrf_token"]');
     if (csrfEl2) fd.append('csrf_token', csrfEl2.value);
     const resp = await fetch('profile.php', { method: 'POST', body: fd });
