@@ -403,3 +403,8 @@ textarea::-webkit-scrollbar-thumb:hover {
   background: rgba(96, 201, 231, 0.67);
   transition: all ease 0.2s;
 }
+
+/* Espace entre le champ « mot de passe actuel » et le bouton de suppression */
+form[action="delete_account.php"] input[type="password"] {
+  margin-bottom: 16px;
+}
