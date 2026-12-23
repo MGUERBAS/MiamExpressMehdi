@@ -673,7 +673,7 @@ a.delete:hover {
         .then(data => {
           if (data.success) {
             cell.classList.remove('editing');
-            const displayText = newValue.replace(/\n/g, '<br>');
+            const displayText = htmlEscape(newValue).replace(/\n/g, '<br>');
             cell.innerHTML = displayText;
             cell.dataset.original = newValue;
           } else {
