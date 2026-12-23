@@ -28,6 +28,55 @@ function render_annonce_message(string $text): string {
 $connected = isset($_SESSION['user_id']);
 $uid = (int)$_SESSION['user_id'];
 
+// HANDLERS AJAX (avant les requêtes de la page pour que le polling reste léger)
+// HANDLER AJAX COMPTEUR PERSONNES EN LIGNE
+    if (isset($_GET['ajax']) && $_GET['ajax'] === 'online_count') {
+        header('Content-Type: application/json; charset=utf-8');
+        $conn->exec("DELETE FROM sessions_actives WHERE derniere_activite < (NOW() - INTERVAL 5 MINUTE)");
+        $stmt_ajax = $conn->query("SELECT COUNT(DISTINCT user_id) AS nb FROM sessions_actives");
+        $nb_ajax   = (int)($stmt_ajax->fetch()['nb'] ?? 0);
+        echo json_encode(['count' => $nb_ajax]);
+        exit;
+    }
+
+// HANDLER AJAX POUR FORUM SLIDER
+  if (isset($_GET['ajax']) && $_GET['ajax'] === 'forum_topics') {
+      header('Content-Type: application/json; charset=utf-8');
+      $stmtAjaxForum = $conn->prepare("
+          SELECT
+              ft.topic_id,
+              ft.titre,
+              ft.nb_reponses,
+              ft.derniere_activite,
+              u_last.nom_user AS dernier_auteur
+          FROM forum_topics ft
+          LEFT JOIN forum_messages fm ON fm.message_id = (
+              SELECT message_id FROM forum_messages
+              WHERE topic_id = ft.topic_id
+              ORDER BY date_message DESC
+              LIMIT 1
+          )
+          LEFT JOIN users u_last ON u_last.user_id = fm.user_id
+          ORDER BY ft.derniere_activite DESC
+          LIMIT 3
+      ");
+      $stmtAjaxForum->execute();
+      $topicsAjax = $stmtAjaxForum->fetchAll();
+
+      // Formater les dates
+      foreach ($topicsAjax as &$t) {
+          $ts = strtotime($t['derniere_activite']);
+          $diff = time() - $ts;
+          if ($diff < 60) $t['date_formatee'] = "à l'instant";
+          elseif ($diff < 3600) $t['date_formatee'] = "il y a " . floor($diff/60) . " min";
+          elseif ($diff < 86400) $t['date_formatee'] = "il y a " . floor($diff/3600) . "h";
+          else $t['date_formatee'] = date('d/m/Y H:i', $ts);
+      }
+      unset($t);
+      echo json_encode($topicsAjax);
+      exit;
+  }
+
 // récup Nombre de restaurants
 $stmt = $conn->query("SELECT COUNT(*) as nb_restos FROM restaurants WHERE verified = 1");
 $countRestaurants = $stmt->fetch()['nb_restos'];
@@ -91,15 +140,6 @@ $stmt = $conn->prepare("
 $stmt->execute([$uid]);
 $dernieresCommandes = $stmt->fetchAll();
 
-// HANDLER AJAX COMPTEUR PERSONNES EN LIGNE
-    if (isset($_GET['ajax']) && $_GET['ajax'] === 'online_count') {
-        header('Content-Type: application/json; charset=utf-8');
-        $conn->exec("DELETE FROM sessions_actives WHERE derniere_activite < (NOW() - INTERVAL 5 MINUTE)");
-        $stmt_ajax = $conn->query("SELECT COUNT(DISTINCT user_id) AS nb FROM sessions_actives");
-        $nb_ajax   = (int)($stmt_ajax->fetch()['nb'] ?? 0);
-        echo json_encode(['count' => $nb_ajax]);
-        exit;
-    }
     
     //Tracking session de l'utilisateur connecté
     if (isset($_SESSION['user_id'])) {
@@ -122,43 +162,6 @@ $dernieresCommandes = $stmt->fetchAll();
         $nb_online   = (int)($stmt_online->fetch()['nb'] ?? 1);
     }
 
-// HANDLER AJAX POUR FORUM SLIDER
-  if (isset($_GET['ajax']) && $_GET['ajax'] === 'forum_topics') {
-      header('Content-Type: application/json; charset=utf-8');
-      $stmtAjaxForum = $conn->prepare("
-          SELECT
-              ft.topic_id,
-              ft.titre,
-              ft.nb_reponses,
-              ft.derniere_activite,
-              u_last.nom_user AS dernier_auteur
-          FROM forum_topics ft
-          LEFT JOIN forum_messages fm ON fm.message_id = (
-              SELECT message_id FROM forum_messages
-              WHERE topic_id = ft.topic_id
-              ORDER BY date_message DESC
-              LIMIT 1
-          )
-          LEFT JOIN users u_last ON u_last.user_id = fm.user_id
-          ORDER BY ft.derniere_activite DESC
-          LIMIT 3
-      ");
-      $stmtAjaxForum->execute();
-      $topicsAjax = $stmtAjaxForum->fetchAll();
-
-      // Formater les dates
-      foreach ($topicsAjax as &$t) {
-          $ts = strtotime($t['derniere_activite']);
-          $diff = time() - $ts;
-          if ($diff < 60) $t['date_formatee'] = "à l'instant";
-          elseif ($diff < 3600) $t['date_formatee'] = "il y a " . floor($diff/60) . " min";
-          elseif ($diff < 86400) $t['date_formatee'] = "il y a " . floor($diff/3600) . "h";
-          else $t['date_formatee'] = date('d/m/Y H:i', $ts);
-      }
-      unset($t);
-      echo json_encode($topicsAjax);
-      exit;
-  }
 
 // FORUM SLIDER - récup 3 derniers topics actifs du forum
 $stmtForumTopics = $conn->prepare("
