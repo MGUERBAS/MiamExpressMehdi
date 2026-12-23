@@ -155,6 +155,11 @@ function fh_delete_user(PDO $conn, int $uid, ?string $google_token = null): void
         // 17. Transférer les sujets de forum à l'admin en marquant auteur supprimé
         $conn->prepare("UPDATE forum_topics SET user_id = 1, auteur_supprime = 1 WHERE user_id = ?")->execute([$uid]);
 
+        // 17b. Supprimer les traces techniques liées au compte (sessions, limites de débit, contenus bloqués)
+        $conn->prepare("DELETE FROM sessions_actives WHERE user_id = ?")->execute([$uid]);
+        $conn->prepare("DELETE FROM rate_limits WHERE user_id = ?")->execute([$uid]);
+        $conn->prepare("DELETE FROM contenu_bloque WHERE user_id = ?")->execute([$uid]);
+
         // 20. Supprimer l'utilisateur (en dernier)
         $conn->prepare("DELETE FROM users WHERE user_id = ?")->execute([$uid]);
 
