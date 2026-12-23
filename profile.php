@@ -408,6 +408,7 @@ if ($row_pending && !$user['email_fictif']) $pending_email = $row_pending['new_e
     <?= fh_csrf_field() ?>
     <?php if ($besoin_mdp_actuel): ?>
     <input type="password" name="mdp_actuel" placeholder="Mot de passe actuel" autocomplete="current-password" required>
+    <br>
     <?php endif; ?>
     <button class="btn-del" type="submit">Supprimer mon compte</button>
   </form>
