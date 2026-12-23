@@ -306,7 +306,7 @@ $couleur_vanta = $user['couleur_vanta'] ?? '#dba1b2';
 
   <script src="assets/three.min.js"></script>
   <?php if (!$reduire_animations): ?>
-  <script src="assets\vanta.waves.min.js"></script>
+  <script src="assets/vanta.waves.min.js"></script>
   <script>
   window.vantaEffect = VANTA.WAVES({
     el: "body",
@@ -325,7 +325,7 @@ $couleur_vanta = $user['couleur_vanta'] ?? '#dba1b2';
   });
   </script>
   <?php else: ?>
-  <script src="assets\vanta.waves.min.js"></script>
+  <script src="assets/vanta.waves.min.js"></script>
   <script>
   window.vantaEffect = VANTA.WAVES({
     el: "body",

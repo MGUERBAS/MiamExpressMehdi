@@ -233,7 +233,7 @@ $error = ''; // pas de POST dans cette page donc pas d'erreur a verifier (inutil
 
   <!-- Scripts du fond3D ma gueule -->
   <script src="assets/three.min.js"></script>
-  <script src="assets\vanta.waves.min.js"></script>
+  <script src="assets/vanta.waves.min.js"></script>
 
 <script>
   window.vantaEffect = VANTA.WAVES({

@@ -164,7 +164,7 @@ $connected = isset($_SESSION['user_id']);
     </div>
 
     <script src="assets/three.min.js"></script>
-    <script src="assets\vanta.waves.min.js"></script>
+    <script src="assets/vanta.waves.min.js"></script>
 
     <script>
     // Gestion du défilement

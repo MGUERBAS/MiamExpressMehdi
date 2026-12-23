@@ -112,7 +112,7 @@ $favoris = $stmt->fetchAll(PDO::FETCH_ASSOC);
     </main>
 
     <script src="assets/three.min.js"></script>
-    <script src="assets\vanta.waves.min.js"></script>
+    <script src="assets/vanta.waves.min.js"></script>
 
 <script>
     // Gestion des favoris

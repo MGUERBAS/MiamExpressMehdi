@@ -382,7 +382,7 @@ if ($row_pending && !$user['email_fictif']) $pending_email = $row_pending['new_e
   <p style="margin-top:20px;margin-bottom:-10px;"><a href="home.php">← Retour</a></p>
 
 <script src="assets/three.min.js"></script>
-<script src="assets\vanta.waves.min.js"></script>
+<script src="assets/vanta.waves.min.js"></script>
 <script>
 window.vantaEffect = VANTA.WAVES({
   el: "body", mouseControls: true, touchControls: true, gyroControls: false,

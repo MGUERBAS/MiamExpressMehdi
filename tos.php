@@ -321,7 +321,7 @@ $connected = isset($_SESSION['user_id']);
 
   <!-- Scripts 3D -->
   <script src="assets/three.min.js"></script>
-  <script src="assets\vanta.waves.min.js"></script>
+  <script src="assets/vanta.waves.min.js"></script>
 
   <script>
   window.vantaEffect = VANTA.WAVES({

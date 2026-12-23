@@ -782,7 +782,7 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
     <img class="modal-content" id="forumModalImage">
   </div>
   <script src="assets/three.min.js"></script>
-  <script src="assets\vanta.waves.min.js"></script>
+  <script src="assets/vanta.waves.min.js"></script>
 
   <script>
     window.vantaEffect = VANTA.WAVES({
