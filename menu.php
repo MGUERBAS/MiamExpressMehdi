@@ -337,7 +337,9 @@ $type_labels = [
               Voir plus...
             </button>
             <p><strong><?= number_format($p['prix'], 2) ?> €</strong></p>
-            <?php if(isset($_SESSION['user_id'])): ?>
+            <?php if (!($p['disponible'] ?? 1)): ?>
+            <p class="plat-indisponible">⛔ Indisponible pour le moment</p>
+            <?php elseif(isset($_SESSION['user_id'])): ?>
             <div class="add-to-cart" data-plat-id="<?= (int)$p['plat_id'] ?>">
               <input type="number" class="quantity-input" value="1" min="1" style="width:60px" required>
               <button class="btn add-to-cart-btn">🛒 Ajouter</button>
@@ -1538,6 +1540,18 @@ ul {
 
 .resto-card:hover .plat-card-img {
   transform: scale(1.05);
+}
+
+/* Plat indisponible (désactivé par le propriétaire) */
+.plat-indisponible {
+  display: inline-block;
+  margin: 4px 0 8px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(158, 158, 158, 0.3);
+  color: #555;
+  font-weight: 700;
+  font-size: 0.9rem;
 }
 
 /* Description de plat tronquée à 5 lignes (avec ou sans sauts de ligne) */
