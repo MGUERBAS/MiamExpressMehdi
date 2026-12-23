@@ -8,6 +8,7 @@ require_once 'upload_helper.php';
 require_once 'detection_NSFW.php';
 require_once 'musiques_menu_helper.php';
 require 'auth_helper.php';
+require_once 'moderation_helper.php';
 if (!isset($_SESSION['user_id']) || ($_SESSION['type_compte'] ?? '') !== 'proprietaire') {
     header('Location: login.php');
     exit;
@@ -368,41 +369,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_plat_image']))
 
 // supprimer restaurant
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant'])) {
-    $imgStmt = $conn->prepare("SELECT image_path FROM plats WHERE restaurant_id=?");
-    $imgStmt->execute([$rid]);
-    $images_a_supprimer = $imgStmt->fetchAll(PDO::FETCH_COLUMN);
-
-    $imgAvisStmt = $conn->prepare("SELECT image_path FROM avis WHERE restaurant_id=? AND image_path IS NOT NULL AND image_path <> ''");
-    $imgAvisStmt->execute([$rid]);
-    $images_avis_a_supprimer = $imgAvisStmt->fetchAll(PDO::FETCH_COLUMN);
-
-    $conn->beginTransaction();
-    try {
-        $conn->prepare("DELETE FROM plats WHERE restaurant_id=?")->execute([$rid]);
-        // Avis du restaurant et leurs votes supprimés ; notifications gardées (historique) mais détachées
-        $conn->prepare("DELETE FROM avis_votes WHERE avis_id IN (SELECT avis_id FROM avis WHERE restaurant_id=?)")->execute([$rid]);
-        $conn->prepare("DELETE FROM avis WHERE restaurant_id=?")->execute([$rid]);
-        $conn->prepare("UPDATE notifications SET restaurant_id = NULL, avis_id = NULL WHERE restaurant_id=?")->execute([$rid]);
-        $conn->prepare("DELETE FROM restaurants WHERE restaurant_id=? AND proprietaire_id=?")->execute([$rid, $owner_id]);
-        $conn->commit();
-    } catch (Exception $e) {
-        $conn->rollBack();
-        error_log('[vendor_edit_restaurant] Suppression restaurant ' . $rid . ' : ' . $e->getMessage());
-        $_SESSION['msg'] = "Suppression impossible : des données y sont encore rattachées.";
+    // Un restaurant qui a déjà des commandes n'est jamais supprimé (historique et factures des clients)
+    $stmtCmdResto = $conn->prepare("SELECT COUNT(*) FROM commande_plats cp JOIN plats p ON p.plat_id = cp.plat_id WHERE p.restaurant_id = ?");
+    $stmtCmdResto->execute([$rid]);
+    if ((int)$stmtCmdResto->fetchColumn() > 0) {
+        $_SESSION['msg'] = "Suppression impossible : ce restaurant a déjà reçu des commandes (historique et factures des clients). Tu peux le fermer temporairement avec l'interrupteur d'ouverture.";
         header('Location: vendor_edit_restaurant.php?restaurant_id=' . $rid);
         exit;
     }
 
-    // Images supprimées seulement une fois la base nettoyée
-    foreach ($images_a_supprimer as $img) {
-        if ($img && file_exists($img)) unlink($img);
-    }
-    // Images des avis (uniquement dans uploads/avis/, même vérification que menu.php)
-    foreach ($images_avis_a_supprimer as $img) {
-        $img = (string)$img;
-        if (strpos($img, 'uploads/avis/') === 0 && strpos($img, '..') === false) {
-            @unlink(__DIR__ . '/' . $img);
-        }
+    // Suppression complète (plats, avis, votes, favoris, paniers, images ; notifications détachées)
+    if (!fh_supprimer_restaurant($conn, $rid)) {
+        $_SESSION['msg'] = "Suppression impossible : des données y sont encore rattachées.";
+        header('Location: vendor_edit_restaurant.php?restaurant_id=' . $rid);
+        exit;
     }
     header("Location: restaurants.php");
     exit;
