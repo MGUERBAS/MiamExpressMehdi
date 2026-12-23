@@ -361,6 +361,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
     $conn->beginTransaction();
     try {
         $conn->prepare("DELETE FROM plats WHERE restaurant_id=?")->execute([$rid]);
+        // Avis du restaurant et leurs votes supprimés ; notifications gardées (historique) mais détachées
+        $conn->prepare("DELETE FROM avis_votes WHERE avis_id IN (SELECT avis_id FROM avis WHERE restaurant_id=?)")->execute([$rid]);
+        $conn->prepare("DELETE FROM avis WHERE restaurant_id=?")->execute([$rid]);
+        $conn->prepare("UPDATE notifications SET restaurant_id = NULL, avis_id = NULL WHERE restaurant_id=?")->execute([$rid]);
         $conn->prepare("DELETE FROM restaurants WHERE restaurant_id=? AND proprietaire_id=?")->execute([$rid, $owner_id]);
         $conn->commit();
     } catch (Exception $e) {
