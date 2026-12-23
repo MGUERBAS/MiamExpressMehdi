@@ -1143,6 +1143,19 @@ uiLayer.addEventListener('mouseleave', () => {
         updateUIVisibility();
     }
 });
+// Réaffiche les contrôles quand on utilise le clavier, puis les recache après 2,5 s (en lecture)
+let uiHideTimer = null;
+function showUI() {
+    uiVisible = true;
+    updateUIVisibility();
+    clearTimeout(uiHideTimer);
+    uiHideTimer = setTimeout(() => {
+        if (isPlaying && !uiLayer.matches(':hover')) {
+            uiVisible = false;
+            updateUIVisibility();
+        }
+    }, 2500);
+}
 // ══════════════════════════════════════════
 //  RACCOURCIS CLAVIER
 // ══════════════════════════════════════════
