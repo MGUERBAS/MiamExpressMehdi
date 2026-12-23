@@ -41,8 +41,8 @@ if ($status === 'form' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $new_pass = $_POST['new_pass'] ?? '';
     $confirm_pass = $_POST['confirm_pass'] ?? '';
 
-    if (strlen($new_pass) < 6) {
-      $errors[] = "Le mot de passe doit contenir au moins 6 caractères.";
+    if (strlen($new_pass) < 8) {
+      $errors[] = "Le mot de passe doit contenir au moins 8 caractères.";
     }
     if (strlen($new_pass) > 72) {
       $errors[] = "Le mot de passe ne doit pas dépasser 72 caractères.";
@@ -102,7 +102,7 @@ $connected = isset($_SESSION['user_id']);
 
       <form method="post" action="reset_password.php?token=<?= urlencode($token) ?>" class="reset-form">
         <?= fh_csrf_field() ?>
-        <input type="password" name="new_pass" placeholder="Nouveau mot de passe (min. 6 caractères)" required
+        <input type="password" name="new_pass" placeholder="Nouveau mot de passe (8 à 72 caractères)" required
           autocomplete="new-password">
         <input type="password" name="confirm_pass" placeholder="Confirmer le mot de passe" required
           autocomplete="new-password">
