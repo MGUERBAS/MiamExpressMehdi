@@ -269,7 +269,7 @@ if ($error && $_SERVER['REQUEST_METHOD'] !== 'POST') {
 </main>
 
 <script src="assets/three.min.js"></script>
-<script src="assets\vanta.waves.min.js"></script>
+<script src="assets/vanta.waves.min.js"></script>
 
 <script>
 window.vantaEffect = VANTA.WAVES({

@@ -365,7 +365,7 @@ if (!$matched) {
 
 <!-- Vanta Waves — identique à home.php -->
 <script src="assets/three.min.js"></script>
-<script src="assets\vanta.waves.min.js"></script>
+<script src="assets/vanta.waves.min.js"></script>
 <script>
     VANTA.WAVES({
         el: "body",

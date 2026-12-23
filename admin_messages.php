@@ -600,7 +600,7 @@ $messages_non_lus = $count_stmt->fetchColumn();
 
     <!-- Vanta -->
     <script src="assets/three.min.js"></script>
-    <script src="assets\vanta.waves.min.js"></script>
+    <script src="assets/vanta.waves.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const vantaBg = document.createElement('div');
