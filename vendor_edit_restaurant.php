@@ -358,6 +358,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
     $imgStmt->execute([$rid]);
     $images_a_supprimer = $imgStmt->fetchAll(PDO::FETCH_COLUMN);
 
+    $imgAvisStmt = $conn->prepare("SELECT image_path FROM avis WHERE restaurant_id=? AND image_path IS NOT NULL AND image_path <> ''");
+    $imgAvisStmt->execute([$rid]);
+    $images_avis_a_supprimer = $imgAvisStmt->fetchAll(PDO::FETCH_COLUMN);
+
     $conn->beginTransaction();
     try {
         $conn->prepare("DELETE FROM plats WHERE restaurant_id=?")->execute([$rid]);
@@ -378,6 +382,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
     // Images supprimées seulement une fois la base nettoyée
     foreach ($images_a_supprimer as $img) {
         if ($img && file_exists($img)) unlink($img);
+    }
+    // Images des avis (uniquement dans uploads/avis/, même vérification que menu.php)
+    foreach ($images_avis_a_supprimer as $img) {
+        $img = (string)$img;
+        if (strpos($img, 'uploads/avis/') === 0 && strpos($img, '..') === false) {
+            @unlink(__DIR__ . '/' . $img);
+        }
     }
     header("Location: restaurants.php");
     exit;
