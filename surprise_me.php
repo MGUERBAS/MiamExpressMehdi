@@ -3,6 +3,7 @@
 session_start();
 require_once 'db/config.php';
 require_once 'csrf_helper.php';
+require_once 'rate_limit_helper.php';
 
 header('Content-Type: application/json');
 
@@ -13,6 +14,9 @@ if (!isset($_SESSION['user_id'])) {
 
 $budget_min = isset($_POST['budget_min']) ? (float)$_POST['budget_min'] : 0;
 $budget_max = isset($_POST['budget_max']) ? (float)$_POST['budget_max'] : 100;
+// Bornes raisonnables (évite les valeurs absurdes ou infinies)
+$budget_min = max(0, min($budget_min, 10000));
+$budget_max = max(0, min($budget_max, 10000));
 
 // Validation
 if ($budget_min >= $budget_max) {
@@ -26,6 +30,14 @@ if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
     exit;
 }
 
+// Anti-abus : max 20 tirages par minute
+$rl = fh_check_rate_limit($conn, (int)$_SESSION['user_id'], 'surprise_me', 20, 60);
+if (!$rl['allowed']) {
+    http_response_code(429);
+    echo json_encode(['error' => 'rate_limited', 'message' => 'Trop de tentatives, réessaie dans ' . fh_format_attente($rl['attendre']) . '.']);
+    exit;
+}
+
 // sélection plats aléatoires dont le total respecte le budget
 //plusieurs tentatives et on garde celle qui correspond le mieux au budget
 // ? et ? valeur de bugdet_min et budget_max
@@ -34,8 +46,10 @@ $sql = "
     FROM plats pl
     JOIN restaurants r ON pl.restaurant_id = r.restaurant_id
     WHERE r.verified = 1
+    AND COALESCE(r.ouvert, 1) = 1
     AND pl.prix <= ?
     ORDER BY RAND()
+    LIMIT 200
 ";
 
 try {
