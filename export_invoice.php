@@ -53,7 +53,7 @@ if ($format === 'pdf') {
     <head>
         <link rel="icon" type="image/x-icon" href="FoodHubLogo.ico">
         <meta charset="UTF-8">
-        <title>Facture <?= $commande['numero_utilisateur'] ?></title>
+        <title>Facture <?= htmlspecialchars($commande['numero_utilisateur']) ?></title>
         <style>
             @media print {
                 .no-print { display: none; }
@@ -183,7 +183,7 @@ if ($format === 'pdf') {
                     <td><?= htmlspecialchars($item['nom_plat']) ?></td>
                     <td><?= htmlspecialchars($item['nom_restaurant']) ?></td>
                     <td><?= number_format($item['prix_unitaire'], 2) ?> €</td>
-                    <td><?= $item['quantite'] ?></td>
+                    <td><?= (int)$item['quantite'] ?></td>
                     <td><?= number_format($item['prix_unitaire'] * $item['quantite'], 2) ?> €</td>
                 </tr>
                 <?php endforeach; ?>
