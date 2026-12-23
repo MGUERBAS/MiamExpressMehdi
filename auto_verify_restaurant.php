@@ -24,6 +24,7 @@ if ($is_ajax) {
 
 require_once __DIR__ . '/db/config.php';
 require_once __DIR__ . '/detection_NSFW.php';
+require_once __DIR__ . '/moderation_helper.php';
 
 // Récupérer les restaurants non vérifiés soumis depuis +10 minutes.
 try {
@@ -76,6 +77,7 @@ foreach ($pending as $resto) {
         try {
             $conn->prepare("UPDATE restaurants SET verified = 1 WHERE restaurant_id = ?")
                  ->execute([$rid]);
+            fh_notifier_proprietaire($conn, (int)$resto['proprietaire_id'], "Bonne nouvelle : ton restaurant « " . $nom . " » a été validé. Il est maintenant visible par tous les clients.", $rid);
             error_log("[FoodHub] auto_verify: #{$rid} '{$nom}' ACCEPTÉ (score {$check['score']})");
             $results[] = ['restaurant_id' => $rid, 'nom' => $nom, 'action' => 'accepted', 'score' => $check['score'], 'reason' => $check['reason']];
         } catch (PDOException $e) {
