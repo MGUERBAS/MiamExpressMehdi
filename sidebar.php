@@ -729,8 +729,10 @@ function updatePanierBadge() {
         .catch(() => {}); // silencieux si erreur réseau
 }
 
-// Polling toutes les 1 secondes
-setInterval(updatePanierBadge, 1000);
+// Polling toutes les 5 secondes, uniquement quand l'onglet est visible
+setInterval(function () {
+    if (!document.hidden) updatePanierBadge();
+}, 5000);
 
 // Mise à jour immédiate si on revient sur la page (onglet redevenu actif)
 document.addEventListener('visibilitychange', () => {
