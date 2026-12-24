@@ -819,6 +819,10 @@ $annoncesNonVues = $stmt->fetchAll();
   margin-top: -8px;
   margin-bottom: 22px;
 }
+
+.annonce-modal .btn:hover {
+  background: linear-gradient(135deg, #ffc342ff, #ff6b6b);
+}
 </style>
 
 <script>
