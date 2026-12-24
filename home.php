@@ -743,6 +743,100 @@ $annonces = $stmt->fetchAll();
 
 </style>
 
+<?php
+// Annonces actives que l'utilisateur n'a pas encore vues
+$stmt = $conn->prepare("
+  SELECT a.* FROM annonces a
+  LEFT JOIN annonces_vues v ON v.annonce_id = a.annonce_id AND v.user_id = ?
+  WHERE a.actif = 1
+    AND a.date_debut <= NOW()
+    AND a.date_fin >= NOW()
+    AND v.annonce_id IS NULL
+  ORDER BY a.date_debut DESC
+  LIMIT 5
+");
+$stmt->execute([$uid]);
+$annoncesNonVues = $stmt->fetchAll();
+?>
+
+<?php if (!empty($annoncesNonVues)): ?>
+<div class="annonce-modal" id="annonce-modal">
+  <div class="annonce-modal-box" role="dialog" aria-modal="true" aria-labelledby="annonce-modal-titre">
+    <div class="annonces-sidebar-header">
+      <h3 id="annonce-modal-titre">📢 Annonces</h3>
+    </div>
+    <div class="annonce-modal-content">
+      <?php foreach ($annoncesNonVues as $annonce): ?>
+        <div class="annonce-item" data-id="<?= (int)$annonce['annonce_id'] ?>">
+          <h4><?= htmlspecialchars($annonce['titre']) ?></h4>
+          <p class="annonce-text"><?= render_annonce_message($annonce['message']) ?></p>
+          <small class="annonce-date">Jusqu'au <?= date('d/m/Y', strtotime($annonce['date_fin'])) ?></small>
+        </div>
+      <?php endforeach; ?>
+    </div>
+    <button type="button" class="btn" id="annonce-modal-ok">J'ai lu</button>
+  </div>
+</div>
+
+<style>
+.annonce-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.15);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.annonce-modal.open { display: flex; }
+.annonce-modal-box {
+  width: min(92vw, 620px);
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 1.5rem;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+}
+.annonce-modal-content { overflow-y: auto; padding: 1rem; }
+.annonce-modal .annonce-text { white-space: pre-line; overflow-wrap: anywhere; }
+.annonce-modal .btn { align-self: center; flex-shrink: 0; }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const modal = document.getElementById('annonce-modal');
+  const bouton = document.getElementById('annonce-modal-ok');
+
+  function fermer() {
+    if (!modal.classList.contains('open')) return;
+    modal.classList.remove('open');
+
+    const data = new URLSearchParams();
+    data.append('ajax', 'annonces_vues');
+    data.append('csrf_token', <?= json_encode(fh_csrf_token()) ?>);
+    modal.querySelectorAll('[data-id]').forEach(el => data.append('ids[]', el.dataset.id));
+
+    fetch('/home.php', { method: 'POST', body: data, keepalive: true }).catch(() => {});
+  }
+
+  bouton.addEventListener('click', fermer);
+  modal.addEventListener('click', e => { if (e.target === modal) fermer(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
+
+  // Attend la fin de la vidéo de bienvenue avant d'afficher
+  window.__wlWaitForReveal(() => {
+    modal.classList.add('open');
+    bouton.focus();
+  });
+});
+</script>
+<?php endif; ?>
+
 <!-- btn flottant pour rouvrir la sidebar d'annonces -->
 
 <button id="toggle-annonces" class="annonces-toggle-btn">
