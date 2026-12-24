@@ -3,10 +3,7 @@
 session_start();
 require_once 'db/config.php';
 
-if (!isset($_SESSION['user_id'])) {
-    header("Location: /login.php");
-    exit;
-}
+$est_connecte = isset($_SESSION['user_id']);
 
 require_once 'mail_helper.php';
 require_once __DIR__ . '/csrf_helper.php';
@@ -16,9 +13,12 @@ $message = '';
 $error = '';
 
 // Email du compte connecté (sert à identifier l'expéditeur, jamais celui saisi dans le formulaire)
-$stmt_me = $conn->prepare("SELECT email FROM users WHERE user_id = ?");
-$stmt_me->execute([(int)$_SESSION['user_id']]);
-$mon_email = trim((string)$stmt_me->fetchColumn());
+$mon_email = '';
+if ($est_connecte) {
+    $stmt_me = $conn->prepare("SELECT email FROM users WHERE user_id = ?");
+    $stmt_me->execute([(int) $_SESSION['user_id']]);
+    $mon_email = trim((string) $stmt_me->fetchColumn());
+}
 
 // Traitement du formulaire
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -26,68 +26,81 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
         $error = 'Jeton CSRF invalide.';
     } else {
-    $nom = trim($_POST['nom'] ?? '');
-    $email = $mon_email; // email du compte connecté
-    $sujet = trim($_POST['sujet'] ?? '');
-    $contenu = trim($_POST['message'] ?? '');
-    $types_ok = ['general', 'compte', 'signalement', 'technique', 'suggestion', 'autre'];
-    $type_message = in_array($_POST['type_message'] ?? '', $types_ok, true) ? $_POST['type_message'] : 'general';
-    $contact_method = $_POST['contact_method'] ?? 'foodhub'; // 'foodhub' ou 'email'
+        $nom = trim($_POST['nom'] ?? '');
+        $email = $est_connecte ? $mon_email : trim($_POST['email'] ?? ''); // saisi uniquement par un visiteur // email du compte connecté
+        $sujet = trim($_POST['sujet'] ?? '');
+        $contenu = trim($_POST['message'] ?? '');
+        $types_ok = ['general', 'compte', 'signalement', 'technique', 'suggestion', 'autre'];
+        $type_message = in_array($_POST['type_message'] ?? '', $types_ok, true) ? $_POST['type_message'] : 'general';
+        $contact_method = $est_connecte ? ($_POST['contact_method'] ?? 'foodhub') : 'email'; // 'foodhub' ou 'email'
 
-    // Validation
-    if (empty($nom) || empty($email) || empty($sujet) || empty($contenu)) {
-        $error = "Tous les champs sont requis.";
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $error = "Email invalide.";
-    } elseif (mb_strlen($nom) > 45 || mb_strlen($sujet) > 200) {
-        $error = "Nom (45 caractères max) ou sujet (200 caractères max) trop long.";
-    } elseif (mb_strlen($contenu) > 5000) {
-        $error = "Le message est trop long (5000 caractères max).";
-    } elseif (strlen($contenu) < 10) {
-        $error = "Le message doit contenir au moins 10 caractères.";
-    // -- Anti-flood : 1 message toutes les 5 minutes (après validation, pour ne pas consommer le quota sur un formulaire invalide) --
-    } elseif (!($rl = fh_check_rate_limit($conn, (int)$_SESSION['user_id'], 'contact_admin', 1, 300))['allowed']) {
-        $error = "⏳ Tu as déjà envoyé un message récemment. Merci de patienter " . fh_format_attente($rl['attendre']) . " avant d'en renvoyer un.";
-    } else {
-        try {
-            // Toujours sauvegarder dans la BDD (pour le panneau admin)
-            $stmt = $conn->prepare("
+        // Anti-flood : par compte si connecté, par IP sinon
+        $rl_cle = $est_connecte ? (int) $_SESSION['user_id'] : crc32($_SERVER['REMOTE_ADDR'] ?? '') & 0x7FFFFFFF;
+        $rl_action = $est_connecte ? 'contact_admin' : 'contact_visiteur';
+        $rl_max = $est_connecte ? 1 : 3;
+        $rl_duree = $est_connecte ? 300 : 3600;
+
+        // Validation
+        if (!empty($_POST['fh_piege'])) { // champ piège : invisible pour un humain
+            $error = "Envoi refusé.";
+        } elseif (mb_strlen($email) > 100) {
+            $error = "Email trop long.";
+        } elseif (empty($nom) || empty($email) || empty($sujet) || empty($contenu)) {
+            $error = "Tous les champs sont requis.";
+        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $error = "Email invalide.";
+        } elseif (mb_strlen($nom) > 45 || mb_strlen($sujet) > 200) {
+            $error = "Nom (45 caractères max) ou sujet (200 caractères max) trop long.";
+        } elseif (mb_strlen($contenu) > 5000) {
+            $error = "Le message est trop long (5000 caractères max).";
+        } elseif (strlen($contenu) < 10) {
+            $error = "Le message doit contenir au moins 10 caractères.";
+            // -- Anti-flood : 1 message toutes les 5 minutes (après validation, pour ne pas consommer le quota sur un formulaire invalide) --
+        } elseif (!($rl = fh_check_rate_limit($conn, $rl_cle, $rl_action, $rl_max, $rl_duree))['allowed']) {
+            $error = "⏳ Tu as déjà envoyé un message récemment. Merci de patienter " . fh_format_attente($rl['attendre']) . " avant d'en renvoyer un.";
+        } else {
+            try {
+                if (!$est_connecte) {
+                    $sujet = mb_substr('[Visiteur] ' . $sujet, 0, 200);
+                }
+                // Toujours sauvegarder dans la BDD (pour le panneau admin)
+                $stmt = $conn->prepare("
                 INSERT INTO messages_admin (nom, email, sujet, message, type_message, date_envoi)
                 VALUES (?, ?, ?, ?, ?, NOW())
             ");
-            $stmt->execute([$nom, $email, $sujet, $contenu, $type_message]);
+                $stmt->execute([$nom, $email, $sujet, $contenu, $type_message]);
 
-            if ($contact_method === 'email') {
-                // Envoyer un vrai email à l'admin
-                $mail_ok = fh_send_contact_to_admin_email($nom, $email, $sujet, $contenu, $type_message);
+                if ($contact_method === 'email') {
+                    // Envoyer un vrai email à l'admin
+                    $mail_ok = fh_send_contact_to_admin_email($nom, $email, $sujet, $contenu, $type_message);
 
-                if ($mail_ok) {
-                    $_SESSION['contact_success'] = "✅ Votre message a été envoyé par email à l'administrateur ! Il vous répondra dans les plus brefs délais.";
+                    if ($mail_ok) {
+                        $_SESSION['contact_success'] = "✅ Votre message a été envoyé par email à l'administrateur ! Il vous répondra dans les plus brefs délais.";
+                    } else {
+                        // L'envoi mail a échoué mais le message est quand même en BDD
+                        $_SESSION['contact_success'] = "⚠️ Votre message a été enregistré, mais l'envoi de l'email a rencontré un problème. L'administrateur le recevra quand même via le panneau FoodHub.";
+                    }
                 } else {
-                    // L'envoi mail a échoué mais le message est quand même en BDD
-                    $_SESSION['contact_success'] = "⚠️ Votre message a été enregistré, mais l'envoi de l'email a rencontré un problème. L'administrateur le recevra quand même via le panneau FoodHub.";
-                }
-            } else {
-                // Mode FoodHub : créer une notification pour l'admin (user_id = 1)
-                $notif_message = "Nouveau message de contact : " . $sujet;
-                $notif = $conn->prepare("
+                    // Mode FoodHub : créer une notification pour l'admin (user_id = 1)
+                    $notif_message = "Nouveau message de contact : " . $sujet;
+                    $notif = $conn->prepare("
                     INSERT INTO notifications (user_id, type, restaurant_id, avis_id, message)
                     VALUES (1, 'comment', 0, 0, ?)
                 ");
-                $notif->execute([$notif_message]);
+                    $notif->execute([$notif_message]);
 
-                $_SESSION['contact_success'] = "✅ Votre message a été envoyé via FoodHub ! L'administrateur vous répondra dans les plus brefs délais.";
+                    $_SESSION['contact_success'] = "✅ Votre message a été envoyé via FoodHub ! L'administrateur vous répondra dans les plus brefs délais.";
+                }
+
+                header("Location: contact_admin.php");
+                exit;
+
+            } catch (Exception $e) {
+                $error = "❌ Erreur lors de l'envoi du message. Veuillez réessayer.";
             }
-
-            header("Location: contact_admin.php");
-            exit;
-
-        } catch (Exception $e) {
-            $error = "❌ Erreur lors de l'envoi du message. Veuillez réessayer.";
         }
     }
-    }
-    }
+}
 
 
 // Récupérer le message de succès depuis la session
@@ -231,6 +244,8 @@ if (isset($_SESSION['contact_success'])) {
                 <form method="POST" class="contact-form" id="contact-form">
 
                     <?= fh_csrf_field() ?>
+                    <input type="text" name="fh_piege" tabindex="-1" autocomplete="off" aria-hidden="true"
+                        style="position:absolute;left:-9999px;">
 
                     <div class="form-group">
                         <label for="nom">Nom complet *</label>
@@ -240,11 +255,13 @@ if (isset($_SESSION['contact_success'])) {
 
                     <div class="form-group">
                         <label for="email">Email *</label>
-                        <input type="email" id="email" name="email" required readonly
-                            value="<?= htmlspecialchars($mon_email) ?>"
+                        <input type="email" id="email" name="email" required maxlength="100" <?= $est_connecte ? 'readonly' : '' ?>
+                            value="<?= htmlspecialchars($est_connecte ? $mon_email : ($_POST['email'] ?? '')) ?>"
                             placeholder="votre.email@exemple.com">
                         <small style="color:#888;font-size:0.8rem;margin-top:0.3rem;display:block;">
-                            Email de ton compte FoodHub : il permet à l'administrateur de t'identifier et de te répondre.
+                            <?= $est_connecte
+                                ? "Email de ton compte FoodHub : il permet à l'administrateur de t'identifier et de te répondre."
+                                : "Indique une adresse réelle : la réponse t'y sera envoyée." ?>
                         </small>
                     </div>
 
@@ -275,30 +292,32 @@ if (isset($_SESSION['contact_success'])) {
                     </div>
 
                     <!-- ── Choix de la méthode d'envoi ── -->
-                    <div class="form-group">
-                        <label style="margin-bottom:0.6rem;display:block;">Mode d'envoi *</label>
+                    <?php if ($est_connecte): ?>
+                        <div class="form-group">
+                            <label style="margin-bottom:0.6rem;display:block;">Mode d'envoi *</label>
 
-                        <div class="method-toggle-wrapper" id="method-toggle">
-                            <input type="radio" name="contact_method" id="method_foodhub" value="foodhub" checked>
-                            <label for="method_foodhub" class="method-card selected" data-for="method_foodhub">
-                                <span class="method-icon">📱</span>
-                                <span class="method-label">Via FoodHub</span>
-                                <span class="method-desc">Message enregistré dans le panneau admin FoodHub. Vous verrez
-                                    la réponse dans vos notifications si vous avez un compte.</span>
-                            </label>
+                            <div class="method-toggle-wrapper" id="method-toggle">
+                                <input type="radio" name="contact_method" id="method_foodhub" value="foodhub" checked>
+                                <label for="method_foodhub" class="method-card selected" data-for="method_foodhub">
+                                    <span class="method-icon">📱</span>
+                                    <span class="method-label">Via FoodHub</span>
+                                    <span class="method-desc">Message enregistré dans le panneau admin FoodHub. Vous verrez
+                                        la réponse dans vos notifications si vous avez un compte.</span>
+                                </label>
 
-                            <input type="radio" name="contact_method" id="method_email" value="email">
-                            <label for="method_email" class="method-card" data-for="method_email">
-                                <span class="method-icon">📧</span>
-                                <span class="method-label">Par email</span>
-                                <span class="method-desc">Un vrai email est envoyé directement à l'admin. La réponse
-                                    arrivera dans votre boîte mail.</span>
-                            </label>
+                                <input type="radio" name="contact_method" id="method_email" value="email">
+                                <label for="method_email" class="method-card" data-for="method_email">
+                                    <span class="method-icon">📧</span>
+                                    <span class="method-label">Par email</span>
+                                    <span class="method-desc">Un vrai email est envoyé directement à l'admin. La réponse
+                                        arrivera dans votre boîte mail.</span>
+                                </label>
+                            </div>
                         </div>
-                    </div>
+                    <?php endif; ?>
 
                     <button type="submit" class="btn-submit" id="btn-submit">
-                        📱 Envoyer via FoodHub
+                        <?= $est_connecte ? '📱 Envoyer via FoodHub' : '📧 Envoyer par email' ?>
                     </button>
                 </form>
             </div>
