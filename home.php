@@ -816,7 +816,8 @@ $annoncesNonVues = $stmt->fetchAll();
 .annonce-modal .btn {
   align-self: center;
   flex-shrink: 0;
-  margin: 0.2rem 0 1.4rem; /* la marge du bas remonte le bouton */
+  margin-top: -8px;
+  margin-bottom: 22px;
 }
 </style>
 
