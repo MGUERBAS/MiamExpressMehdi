@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: mysql-foodhub-sio.alwaysdata.net
--- Generation Time: Dec 23, 2026 at 07:02 AM
+-- Generation Time: Dec 24, 2026 at 05:36 PM
 -- Server version: 11.4.14-MariaDB
 -- PHP Version: 8.4.29
 
@@ -54,6 +54,18 @@ CREATE TABLE `annonces` (
   `date_fin` datetime NOT NULL,
   `actif` tinyint(1) DEFAULT 1,
   `created_at` timestamp NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `annonces_vues`
+--
+
+CREATE TABLE `annonces_vues` (
+  `user_id` int(11) NOT NULL,
+  `annonce_id` int(11) NOT NULL,
+  `date_vue` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
@@ -567,6 +579,13 @@ ALTER TABLE `annonces`
   ADD PRIMARY KEY (`annonce_id`);
 
 --
+-- Indexes for table `annonces_vues`
+--
+ALTER TABLE `annonces_vues`
+  ADD PRIMARY KEY (`user_id`,`annonce_id`),
+  ADD KEY `fk_av_annonce` (`annonce_id`);
+
+--
 -- Indexes for table `approvisionnements`
 --
 ALTER TABLE `approvisionnements`
@@ -976,6 +995,13 @@ ALTER TABLE `user_preferences`
 --
 -- Constraints for dumped tables
 --
+
+--
+-- Constraints for table `annonces_vues`
+--
+ALTER TABLE `annonces_vues`
+  ADD CONSTRAINT `fk_av_annonce` FOREIGN KEY (`annonce_id`) REFERENCES `annonces` (`annonce_id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_av_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `approvisionnements`
