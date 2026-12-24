@@ -777,20 +777,26 @@ $annoncesNonVues = $stmt->fetchAll();
     <button type="button" class="btn" id="annonce-modal-ok">J'ai lu</button>
   </div>
 </div>
-
 <style>
 .annonce-modal {
   position: fixed;
   inset: 0;
   z-index: 100000;
-  display: none;
+  display: flex;
   align-items: center;
   justify-content: center;
   background: rgba(0, 0, 0, 0.15);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s ease, visibility 0s linear 0.35s;
 }
-.annonce-modal.open { display: flex; }
+.annonce-modal.open {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.35s ease, visibility 0s;
+}
 .annonce-modal-box {
   width: min(92vw, 620px);
   max-height: 80vh;
@@ -801,10 +807,17 @@ $annoncesNonVues = $stmt->fetchAll();
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 1.5rem;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+  transform: scale(0.85);
+  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
+.annonce-modal.open .annonce-modal-box { transform: scale(1); }
 .annonce-modal-content { overflow-y: auto; padding: 1rem; }
 .annonce-modal .annonce-text { white-space: pre-line; overflow-wrap: anywhere; }
-.annonce-modal .btn { align-self: center; flex-shrink: 0; }
+.annonce-modal .btn {
+  align-self: center;
+  flex-shrink: 0;
+  margin: 0.2rem 0 1.4rem; /* la marge du bas remonte le bouton */
+}
 </style>
 
 <script>
@@ -812,7 +825,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const modal = document.getElementById('annonce-modal');
   const bouton = document.getElementById('annonce-modal-ok');
 
-  function fermer() {
+  // Seul le bouton ferme le modal (ni clic à côté, ni Échap)
+  bouton.addEventListener('click', () => {
     if (!modal.classList.contains('open')) return;
     modal.classList.remove('open');
 
@@ -822,16 +836,14 @@ document.addEventListener('DOMContentLoaded', () => {
     modal.querySelectorAll('[data-id]').forEach(el => data.append('ids[]', el.dataset.id));
 
     fetch('/home.php', { method: 'POST', body: data, keepalive: true }).catch(() => {});
-  }
-
-  bouton.addEventListener('click', fermer);
-  modal.addEventListener('click', e => { if (e.target === modal) fermer(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
+  });
 
   // Attend la fin de la vidéo de bienvenue avant d'afficher
   window.__wlWaitForReveal(() => {
-    modal.classList.add('open');
-    bouton.focus();
+    requestAnimationFrame(() => {
+      modal.classList.add('open');
+      bouton.focus();
+    });
   });
 });
 </script>
