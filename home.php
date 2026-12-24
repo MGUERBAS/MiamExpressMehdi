@@ -77,6 +77,32 @@ $uid = (int)$_SESSION['user_id'];
       exit;
   }
 
+// HANDLER AJAX : marquer des annonces comme vues
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['ajax'] ?? '') === 'annonces_vues') {
+    header('Content-Type: application/json; charset=utf-8');
+
+    if (!fh_verify_csrf(is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : null)) {
+        http_response_code(403);
+        echo json_encode(['success' => false]);
+        exit;
+    }
+
+    $ids = $_POST['ids'] ?? [];
+    $ids = is_array($ids) ? array_slice(array_unique(array_filter(array_map('intval', $ids))), 0, 50) : [];
+
+    // seules les annonces qui existent sont enregistrées
+    $stmtVue = $conn->prepare("
+        INSERT IGNORE INTO annonces_vues (user_id, annonce_id)
+        SELECT ?, annonce_id FROM annonces WHERE annonce_id = ?
+    ");
+    foreach ($ids as $id) {
+        $stmtVue->execute([$uid, $id]);
+    }
+
+    echo json_encode(['success' => true]);
+    exit;
+}
+
 // récup Nombre de restaurants
 $stmt = $conn->query("SELECT COUNT(*) as nb_restos FROM restaurants WHERE verified = 1");
 $countRestaurants = $stmt->fetch()['nb_restos'];
