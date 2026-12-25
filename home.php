@@ -774,7 +774,7 @@ $annoncesNonVues = $stmt->fetchAll();
         </div>
       <?php endforeach; ?>
     </div>
-    <button type="button" class="btn" id="annonce-modal-ok">J'ai lu</button>
+    <button type="button" class="btn" id="annonce-modal-ok">D'accord</button>
   </div>
 </div>
 <style>
