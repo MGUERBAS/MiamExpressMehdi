@@ -1,393 +1,314 @@
 # FoodHub - Plateforme de commande de repas en ligne
 FoodHub - La plateforme qui simplifie la commande de repas en ligne.
 
+🌐 **Site en ligne :** [https://foodhub-sio.alwaysdata.net](https://foodhub-sio.alwaysdata.net)
+📦 **Version :** 3.5.0
+
 ## Table des matières - Sommaire
 - [Description](#description)
 - [Fonctionnalités principales](#fonctionnalités-principales)
 - [Prérequis](#prérequis)
-- [Installation](#installation)
+- [Installation en local](#installation-en-local)
 - [Configuration](#configuration)
+- [Mise en ligne sur AlwaysData](#mise-en-ligne-sur-alwaysdata)
 - [Structure du projet](#structure-du-projet)
 - [Guide d'utilisation](#guide-dutilisation)
+- [Dépannage](#dépannage)
 - [Crédits](#crédits)
 
 ---
 
-## Description de mon site FoodHub:
+## Description
 
-**FoodHub** est une plateforme web de commande et livraison de repas en ligne développée dans le cadre d'un projet BTS SIO. Elle permet aux utilisateurs de commander des plats auprès de plusieurs restaurants, de gérer leur panier, de suivre leurs commandes et de laisser des avis. Les propriétaires de restaurants peuvent gérer leurs établissements et consulter des statistiques détaillées.
+**FoodHub** est une plateforme web de commande et livraison de repas en ligne développée dans le cadre d'un projet BTS SIO. Elle permet aux utilisateurs de commander des plats auprès de plusieurs restaurants, de gérer leur panier, de suivre leurs commandes, de laisser des avis et de discuter sur un forum. Les propriétaires gèrent leurs restaurants et consultent leurs statistiques.
+
+⚠️ **Tous les paiements sont simulés.** Aucune transaction réelle n'est effectuée.
 
 **Technologies utilisées :**
-- PHP 7.4+
-- MySQL
+- PHP (8.4 en ligne) avec PDO
+- MariaDB (11.4 en ligne) / MySQL
 - HTML5 / CSS3
 - JavaScript (Vanilla)
-- Vanta.js (effets 3D)
-- Leaflet.js (cartes)
+- Composer : PHPMailer (emails), Monolog, phpdotenv
+- Three.js + Vanta.js (fonds 3D animés)
+- Leaflet.js + OpenStreetMap (cartes)
 - Chart.js (statistiques)
+- Google reCAPTCHA v2 et Google OAuth 2.0
 
 ---
 
 ## Fonctionnalités principales
 
+La liste complète est dans [`02_audit_fonctionnalites.md`](02_audit_fonctionnalites.md), avec les limites connues.
+
 ### Pour les clients :
-- 🔐 Inscription et connexion sécurisées (avec reCAPTCHA)
-- 🍽️ Navigation et recherche de restaurants par catégorie
-- 🛒 Gestion du panier multi-restaurants
-- 🎟️ Application de codes promo
-- 📦 Suivi de commandes en temps réel
-- ⭐ Système d'avis et de notation avec photos
-- 💬 Forum de discussion communautaire
-- 🎲 Fonction "Surprise" pour découvrir des plats aléatoires en fonction de son budget
-- 📄 Export de factures en PDF
+- 🔐 Inscription et connexion sécurisées (reCAPTCHA à la connexion, vérification d'email, mot de passe oublié)
+- 🍽️ Recherche de restaurants et de plats, filtres et carte interactive
+- ❤️ Restaurants favoris
+- 🛒 Panier multi-restaurants et codes promo
+- 💰 Solde FoodHub (recharge simulée) et cadeaux entre utilisateurs
+- 📦 Suivi, annulation et renouvellement des commandes
+- 📄 Factures imprimables en PDF
+- ⭐ Avis avec note et photo, votes et signalements
+- 💬 Forum de discussion avec images et notifications
+- 🎲 Fonction "Surprise" pour découvrir des plats aléatoires selon son budget
+- 👤 Profil public personnalisable, ou privé
+- ⚙️ Zoom, style du menu et réduction des animations
+- 📥 Export de ses données (RGPD)
 
 ### Pour les propriétaires :
 - 🏪 Ajout et modification de restaurants
-- 🍕 Gestion complète du menu (plats par catégories)
-- 📊 Statistiques de ventes détaillées
+- 🍕 Gestion du menu par catégories, avec photos
+- 🔁 Restaurant ouvert/fermé et plat disponible/indisponible
+- 🎨 Musique et couleur de la page du restaurant
+- 📊 Statistiques de ventes
 - 💬 Réponse aux avis clients
-- 🔔 Notifications en temps réel
+- 🔔 Notifications (nouvel avis, restaurant accepté ou refusé)
 
-### Pour l'administrateur/Super-admin :
+### Pour l'administrateur :
 - ✅ Validation des nouveaux restaurants
+- 👥 Gestion des comptes
+- 📩 Réponse aux messages et suivi des signalements
 - 🎟️ Gestion des coupons de réduction
-- 📢 Création d'annonces pour les utilisateurs
+- 📢 Annonces pour les utilisateurs
+- 💬 Modération du forum
+- 🛠️ Mode maintenance
 
 ---
 
 ## Prérequis
 
-Avant de commencer l'installation, assurez-vous d'avoir :
+1. **WAMP Server** (Windows Apache MySQL PHP) avec une version récente de PHP et de MySQL
+   - Téléchargement : [https://wampserver.aviatechno.net](https://wampserver.aviatechno.net)
+     **IMPORTANT** : choisissez "Installers Wampserver full install version"
+   - Nécessite les Visual C++ Redistributable packages
 
-1. **WAMP Server 3.4.0** (Windows Apache MySQL PHP) version 3.2.0 ou supérieure
-   - Téléchargement : [https://wampserver.aviatechno.net]
-     **IMPORTANT**; choississez la version qui se trouve sur cette page: Installers Wampserver full install version
-   - Nécessite Visual C++ Redistributable packages (voir l'onglet )
+2. **PHP 8.1 ou supérieur** (8.4 conseillé, comme sur le site en ligne)
 
-2. **Configuration minimale requise :**
-   - Windows 7/8/10/11
-   - PHP 7.4 ou supérieur (inclus dans WAMP)
-   - MySQL 5.7 ou supérieur (inclus dans WAMP)
-   - 2 Go de RAM minimum
-   - 500 Mo d'espace disque (pour le site), ~1 Go pour WAMP
+3. **MySQL 8** ou une version récente de MariaDB 11.4
+   - La structure SQL utilise la collation `utf8mb4_0900_ai_ci`, absente de MySQL 5.7
 
-3. **Navigateur web moderne :**
-   - Chrome, Firefox, Edge ou Safari (version récente)
+4. **Composer** : [https://getcomposer.org](https://getcomposer.org)
+
+5. **Un navigateur récent** : Chrome, Firefox, Edge ou Safari
 
 ---
 
-## Installation
+## Installation en local
 
-### Étape 1 : Installation de WAMP Server
+### Étape 1 : Installer WAMP
 
-1. Téléchargez WAMP Server depuis le site officiel : [https://www.wampserver.com/en/](https://www.wampserver.com/en/)
-2. Lancez l'installateur et suivez les instructions
-3. Choisissez le répertoire d'installation (par défaut `C:\wamp64`)
-4. Une fois installé, lancez WAMP Server
-5. Attendez que l'icône WAMP dans la barre des tâches devienne **verte** (cela peut prendre quelques minutes)
+1. Installez WAMP Server (par défaut dans `C:\wamp64`)
+2. Lancez-le et attendez que son icône devienne **verte**
 
-**Note :** Si l'icône reste orange ou rouge, vérifiez que :
-- Les ports 80 et 3306 ne sont pas utilisés par d'autres applications (Skype, IIS, etc.)
-- Votre antivirus n'interfère pas avec WAMP
+**Note :** si l'icône reste orange ou rouge, vérifiez que les ports 80 et 3306 ne sont pas déjà utilisés.
+
+### Étape 2 : Récupérer le projet
+
+Copiez le dossier `foodhub` dans le répertoire `www` de WAMP :
+```
+C:\wamp64\www\foodhub\
+```
+
+### Étape 3 : Installer les dépendances
+
+Dans un terminal, depuis le dossier du projet :
+```
+composer install
+```
+Sans cette étape, le dossier `vendor/` n'existe pas et **aucune page ne fonctionne**.
+
+### Étape 4 : Créer la base de données
+
+1. Ouvrez phpMyAdmin : [http://localhost/phpmyadmin](http://localhost/phpmyadmin)
+2. Onglet **Importer**
+3. Choisissez `install_alwaysdata_foodhub-sio_db-TABLES_STRUCTURE.sql`, puis exécutez
+
+Le script crée la base `foodhub-sio_db` et ses 33 tables. **Il ne contient aucune donnée** : ni compte, ni restaurant de démonstration.
+
+### Étape 5 : Adapter la connexion
+
+`db/config.php` est réglé pour AlwaysData. En local, remplacez l'hôte et l'utilisateur :
+
+```php
+$servername = "localhost";
+$username = "root";
+$password = getenv('DB_PASS');
+$dbname = "foodhub-sio_db";
+```
+
+⚠️ **Ne commitez pas cette modification** : elle couperait la base du site en ligne.
+
+### Étape 6 : Créer un VirtualHost
+
+Certains liens commencent par `/` (`/home.php`, `/login.php`...). Le site doit donc être à la racine d'une adresse, pas dans `localhost/foodhub`.
+
+1. Page d'accueil de WAMP → **Ajouter un VirtualHost**
+2. Nom : `foodhub`, dossier : `C:/wamp64/www/foodhub`
+3. Redémarrez le DNS de WAMP (clic droit sur l'icône → Outils)
+4. Ouvrez [http://foodhub](http://foodhub)
+
+### Étape 7 : Créer les dossiers d'écriture
+
+Vérifiez que ces dossiers existent et que PHP peut y écrire :
+```
+logs/
+uploads/avis/
+uploads/profils/
+uploads/plats/
+uploads/forum/
+```
 
 ---
 
-### Étape 2 : Téléchargement du projet
+## Configuration
 
-1. Téléchargez ce dépôt GitHub en ZIP.
-   
-2. Si vous avez téléchargé le ZIP, extrayez-le
+### Variables d'environnement
 
-3. Copiez le dossier `foodhub` dans le répertoire `www` de WAMP :
+Les secrets ne sont **jamais** écrits dans le code. Ils sont lus avec `getenv()` :
+
+| Variable | Utilité |
+|---|---|
+| `DB_PASS` | Mot de passe de la base de données |
+| `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY` | reCAPTCHA v2, **obligatoire pour se connecter** |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Connexion Google |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS` | Serveur d'envoi des emails |
+| `MAIL_FROM`, `MAIL_FROM_NOM` | Expéditeur des emails (facultatif) |
+| `CRON_SECRET` | Clé de la vérification automatique des restaurants |
+| `SITE_URL` | Adresse utilisée dans les emails (facultatif) |
+
+- **En ligne** : dans la configuration du site AlwaysData.
+- **En local** : dans le VirtualHost Apache, puis redémarrez Apache :
+  ```apache
+  SetEnv RECAPTCHA_SITE_KEY "votre_cle_site"
+  SetEnv RECAPTCHA_SECRET_KEY "votre_cle_secrete"
+  ```
+
+⚠️ Un simple fichier `.env` ne suffit pas : `db/config.php` ne le charge pas.
+
+### Google reCAPTCHA
+
+1. Allez sur [https://www.google.com/recaptcha/admin](https://www.google.com/recaptcha/admin)
+2. Créez une clé **reCAPTCHA v2** pour votre domaine
+3. Renseignez les deux variables
+
+### Google OAuth
+
+1. Créez un **ID client OAuth 2.0** dans [Google Cloud Console](https://console.cloud.google.com/)
+2. Ajoutez l'URL de redirection de votre site : `https://votre-domaine/google_callback.php`
+3. Renseignez les deux variables
+4. Adaptez `GOOGLE_REDIRECT_URI` dans `config_google.php` si vous n'utilisez pas le site officiel
+
+ℹ️ La FAQ du site indique que la connexion Google est actuellement indisponible.
+
+### Compte administrateur
+
+1. Inscrivez-vous. Le premier compte porte le numéro `user_id = 1`. Gardez-le : il est protégé et sert au fonctionnement du site.
+2. Donnez-lui le rôle administrateur dans phpMyAdmin :
+   ```sql
+   UPDATE users SET role = 'admin' WHERE user_id = 1;
    ```
-   C:\wamp64\www\foodhub\
-   ```
+3. Déconnectez-vous puis reconnectez-vous
+
+*Conseil* : choisissez "Propriétaire" comme type de compte pour pouvoir aussi créer des restaurants.
 
 ---
 
-### Étape 3 : Structure des fichiers
+## Mise en ligne sur AlwaysData
 
-Assurez-vous que votre dossier `foodhub` contient la structure suivante :
+1. Envoyez les fichiers dans `~/www`
+2. Lancez `composer install --no-dev`
+3. Renseignez les variables d'environnement
+4. Importez la structure SQL dans la base
+5. Créez une tâche planifiée **toutes les 10 minutes** pour vérifier les nouveaux restaurants :
+   ```
+   php ~/www/auto_verify_restaurant.php
+   ```
+
+Pour une mise à jour importante, activez d'abord le **mode maintenance** (Menu → Maintenance).
+
+---
+
+## Structure du projet
 
 ```
 foodhub/
-│
-├── assets/                          # Fichiers CSS, JS et médias
-│   ├── style.css
-│   ├── apropos.css
-│   ├── barre_annonces.css
-│   ├── recommandation.css
-│   ├── statistiques_vendeur.css
-│   ├── surprise.css
-│   ├── 3d-flip.js
-│   ├── surprise_plats.js
-│   ├── update_vote.js
-│   ├── [fichiers audio .mp3/.flac/.wav]
-│   ├── fond WiiU.webm
-│   └── [autres fichiers médias]
-│
-├── db/                              # Configuration base de données
-│   └── config.php
-│
-├── uploads/                         # Dossier pour les images uploadées
-│   └── avis/
-│       └── [images d'exemple]
-│
-├── [tous les fichiers PHP à la racine]
-│   ├── index.php
-│   ├── login.php
-│   ├── register.php
-│   ├── home.php
-│   ├── restaurants.php
-│   ├── menu.php
-│   ├── panier.php
-│   ├── checkout.php
-│   ├── suivi_commande.php
-│   ├── profile.php
-│   ├── profile_proprio.php
-│   ├── forum.php
-│   ├── notifications.php
-│   ├── apropos.php
-│   ├── admin_coupons.php
-│   ├── admin_annonces.php
-│   └── [autres fichiers PHP]
-│
-├── install.sql                      # Script SQL d'installation
-└── README.md                        # Ce fichier
+├── assets/        # CSS, JS, images, icônes, police
+├── db/            # config.php : connexion et contrôles communs
+├── downloads/     # APK Android
+├── logs/          # Journal des erreurs PHP
+├── uploads/       # Images envoyées : avis, profils, plats, forum
+├── vendor/        # Dépendances Composer
+├── *.php          # Pages et scripts (un fichier = une route)
+└── *_helper.php   # Fonctions communes
 ```
 
----
-
-### Étape 4 : Configuration de la base de données
-AVANT **TOUTE** ETAPE QUI SUIT, N'OUBLIEZ PAS DE LANCER WAMP!
-
-1. **Accédez à phpMyAdmin :**
-   - Cliquez sur l'icône WAMP dans la barre des tâches
-   - Sélectionnez "phpMyAdmin"
-   - Ou allez directement à : [http://localhost/phpmyadmin](http://localhost/phpmyadmin)
-
-2. **Créez la base de données :**
-   - Cliquez sur l'onglet "SQL" en haut
-   - Ouvrez le fichier `install.sql` avec un éditeur de texte (Notepad++, VSCode, etc.)
-   - Copiez **tout** le contenu du fichier
-   - Collez-le dans la zone de texte de phpMyAdmin
-   - Cliquez sur "Exécuter"
-
-3. **Vérification :**
-   - Dans le panneau de gauche, vous devriez voir la base `foodhub_db`
-   - Cliquez dessus pour voir toutes les tables créées
-
----
-
-### Étape 5 : Configuration du fichier config.php
-
-Le fichier `db/config.php` est déjà configuré pour WAMP par défaut :
-
-```php
-<?php
-$servername = "localhost";
-$username = "root";
-$password = "";
-$dbname = "foodhub_db";
-```
-
-**Si vous avez modifié les paramètres MySQL de WAMP**, ajustez ces valeurs en conséquence.
-
----
-
-### Étape 6 : Vérification des permissions
-
-Assurez-vous que le dossier `uploads/avis/` a les permissions d'écriture :
-1. Faites un clic droit sur le dossier `uploads`
-2. Propriétés → Sécurité
-3. Vérifiez que "Utilisateurs" a les droits "Écrire"
-
----
-
-### Étape 7 : Accès au site
-
-1. Ouvrez votre navigateur web
-2. Accédez à : localhost/foodhub/index.php (par défaut) OU, si vous avez activé l'option "Autoriser les liens sur les projets page d'accueil" dans les paramètres de WAMP :
-   [http://localhost/foodhub](http://localhost/foodhub)
-3. Vous devriez voir la page d'accueil de FoodHub (index.php)
-
----
-
-## ⚠️ ULTRA IMPORTANT POUR 3.0 : Configurer Google OAuth pour FoodHub
-
-Pour que la connexion via Google fonctionne, chaque utilisateur doit créer ses propres clés OAuth 2.0 depuis Google Cloud.
-
-### 1. Créer les clés
-1. Allez sur [Google Cloud Console](https://console.cloud.google.com/).
-2. Créez un projet ou utilisez un projet existant.
-4. Va dans **Identifiants** → **Créer des identifiants** → **ID client OAuth 2.0**.
-5. Ajoutez les URL de redirection dans votre ID CLIENT (SINON CA MARCHE PAS!!!) :  
-   <img width="780" height="529" alt="image" src="https://github.com/user-attachments/assets/2b6831c3-7983-487e-a088-0f5a3a404ee0" />
-
-### 2. Ajouter les variables d’environnement
-Créez un fichier `.env` à la racine du projet wamp64/www/foodhub/ qui contient tout ça (sans les guillemets):
-"
-GOOGLE_CLIENT_ID=ton_client_id
-GOOGLE_CLIENT_SECRET=ton_client_secret
-"
-## ⚙️ Configuration
-
-### Compte Administrateur/Super-Admin
-
-**⚠️ IMPORTANT :** Le premier utilisateur créé avec `user_id = 1` est automatiquement l'administrateur/super-admin du site.
-
-**Pour créer le compte administrateur :**
-
-1. Allez sur [http://localhost/foodhub](http://localhost/foodhub)
-2. Cliquez sur "S'inscrire"
-3. Remplissez le formulaire avec l'email : **email@example.com** (VEILLEZ A BIEN GARDER CET EMAIL PRECIEUSEMENT ET NE PAS L'OUBLIER/SUPPRIMER LE COMPTE!!!)
-4. *Conseil* : Choisissez "Propriétaire" comme type de compte
-5. Une fois inscrit, ce compte aura les droits de super-administrateur
-
-**Privilèges du super-administrateur :**
-- Validation des nouveaux restaurants (notifications.php)
-- Gestion des coupons de réduction (admin_coupons.php)
-- Gestion des annonces (admin_annonces.php)
-- Suppression de tous les commentaires
-
----
-
-### Configuration reCAPTCHA (Optionnel)
-
-Le site utilise Google reCAPTCHA v2 pour la sécurité. Les clés par défaut sont déjà configurées, mais vous pouvez les remplacer :
-
-1. Allez sur [https://www.google.com/recaptcha/admin](https://www.google.com/recaptcha/admin)
-2. Créez une nouvelle clé reCAPTCHA v2
-3. Remplacez les clés dans `config_recaptcha.php` :
-   ```php
-   define('RECAPTCHA_SITE_KEY', 'votre_clé_site');
-   define('RECAPTCHA_SECRET_KEY', 'votre_clé_secrète');
-   ```
-
----
-
-### Ajout de restaurants de démonstration
-
-Le script SQL `install.sql` crée automatiquement 3 restaurants de démonstration :
-- Le Vélo Gourmand (Français)
-- Sushi Koi (Japonais)
-- Pasta Bella (Italien)
-
-**Pour ajouter vos propres restaurants :**
-1. Créez un compte "Propriétaire"
-2. Allez dans "Ajouter un restaurant"
-3. Remplissez le formulaire
-4. **Attendez la validation de l'administrateur** (compte user_id = 1)
+Le détail fichier par fichier est dans [`01_arborescence.md`](01_arborescence.md).
 
 ---
 
 ## Guide d'utilisation
 
-### Pour les nouveaux utilisateurs (Clients)
+### Pour les clients
 
-1. **Inscription :**
-   - Cliquez sur "S'inscrire" sur la page d'accueil
-   - Choisissez "Client" comme type de compte
-   - Remplissez vos informations
+1. **S'inscrire** : choisissez "Client" et utilisez un email réel pour pouvoir récupérer votre mot de passe
+2. **Chercher un restaurant** : liste, carte, recherche ou filtres
+3. **Commander** : ajoutez des plats au panier, entrez un code promo si vous en avez un, puis choisissez la carte (simulée) ou le paiement à la livraison
+4. **Suivre une commande** : Menu → "Suivi des commandes". L'annulation est possible tant qu'elle est en attente ou en préparation
+5. **Utiliser son solde** : Menu → "Mon solde" pour le recharger, puis choisissez le montant à l'étape du paiement par carte
+6. **Laisser un avis** : en bas de la page du restaurant
 
-2. **Parcourir les restaurants :**
-   - Utilisez la carte interactive ou la liste
-   - Filtrez par propriétaire ou catégorie
+### Pour les propriétaires
 
-3. **Commander :**
-   - Cliquez sur "Voir le menu" d'un restaurant
-   - Ajoutez des plats au panier
-   - Validez votre commande
+1. **S'inscrire** en choisissant "Propriétaire" (email réel obligatoire)
+2. **Ajouter un restaurant** depuis l'accueil ou le profil, avec ses plats
+3. **Attendre la validation** : elle est automatique ou faite par l'administrateur, et une notification annonce le résultat
+4. **Gérer le restaurant** : Profil → "Mes restaurants" → "Modifier"
+5. **Voir les ventes** : Profil → "Voir les statistiques"
+6. **Répondre aux avis** depuis la page du restaurant
 
-4. **Utiliser un coupon :**
-   - Dans le panier, entrez un code promo
-   - Les codes sont visibles dans la section "Coupons" (si disponibles)
+### Pour l'administrateur
 
-5. **Suivre votre commande :**
-   - Menu → "Suivi des commandes"
-   - Les statuts évoluent automatiquement : En attente → En préparation → En livraison → Livrée
-
-6. **Laisser un avis :**
-   - Allez sur la page du restaurant
-   - Rédigez votre avis et ajoutez une note
-   - Vous pouvez joindre une photo
+- **Notifications** : valider les restaurants et traiter les signalements
+- **Utilisateurs** : désactiver, réactiver ou supprimer un compte
+- **Messages** : répondre par notification ou par email
+- **Coupons** : créer, désactiver ou supprimer un code
+- **Annonces** : publier un message sur la page d'accueil
+- **Maintenance** : fermer temporairement le site
 
 ---
 
-### Pour les propriétaires de restaurants
+## Dépannage
 
-1. **Inscription :**
-   - Créez un compte en choisissant "Propriétaire"
+### Page blanche ou erreur 500
+- Vérifiez que `composer install` a été lancé
+- Consultez `logs/php_errors.log`
 
-2. **Ajouter un restaurant :**
-   - Menu → "Ajouter un restaurant"
-   - Remplissez les informations (nom, adresse, latitude, longitude)
-   - Ajoutez vos plats avec leurs types (entrée, plat, dessert, etc.)
-   - **Attendez la validation de l'administrateur**
+### "FoodHub est momentanément indisponible"
+- La connexion à la base a échoué : vérifiez `db/config.php` et `DB_PASS`
 
-3. **Gérer votre restaurant :**
-   - Menu → "Profil" → "Mes restaurants"
-   - Modifiez les informations ou ajoutez/supprimez des plats
+### Impossible de se connecter
+- Vérifiez les deux clés reCAPTCHA et le domaine autorisé
+- Après 5 échecs, attendez 5 minutes
 
-4. **Consulter les statistiques :**
-   - Menu → "Profil" → "Voir les statistiques"
-   - Visualisez votre chiffre d'affaires, plats les plus vendus, etc.
+### Les liens mènent à une page introuvable en local
+- Utilisez un VirtualHost (étape 6), pas `localhost/foodhub`
 
-5. **Répondre aux avis :**
-   - Allez sur la page de votre restaurant
-   - Cliquez sur "Répondre" sous un avis client
+### Erreur "Unknown collation" à l'import SQL
+- Votre version de MySQL ou de MariaDB est trop ancienne
 
----
+### Le menu administrateur n'apparaît pas
+- Vérifiez que `role` vaut `admin` pour votre compte, puis reconnectez-vous
 
-### Pour l'administrateur (user_id = 1) UNIQUEMENT
+### Les images ne s'envoient pas
+- Vérifiez les droits d'écriture de `uploads/` et la limite de taille de PHP (5 Mo par image)
 
-1. **Valider les restaurants :**
-   - Menu → "Notifications"
-   - Section "Vérification des restaurants"
-   - Cliquez sur "Accepter" ou "Refuser"
-
-2. **Gérer les coupons :**
-   - Menu → "Coupons"
-   - Créez des codes promo avec pourcentage ou montant fixe
-   - Définissez la période de validité et les restrictions
-
-3. **Créer des annonces :**
-   - Menu → "Annonces"
-   - Rédigez une annonce avec dates de début/fin
-   - Les utilisateurs la verront sur la page d'accueil
+### Une modification CSS ou JS n'apparaît pas
+- Videz le cache de la page avec `Ctrl + F5`
 
 ---
 
-## 🐛 Dépannage
-
-### Problème : Page blanche après installation
-**Solution :** 
-- Vérifiez que WAMP est démarré (icône verte)
-- Consultez les logs d'erreurs PHP : Clic droit sur l'icône WAMP → PHP → php_error.log
-
-### Problème : Erreur "Base de données introuvable"
-**Solution :**
-- Vérifiez que le script SQL a été exécuté correctement dans phpMyAdmin
-- Vérifiez les paramètres dans `db/config.php`
-
-### Problème : Images des avis ne s'affichent pas
-**Solution :**
-- Vérifiez que le dossier `uploads/avis/` existe et a les permissions d'écriture
-- Vérifiez que la limite d'upload PHP est suffisante (5 Mo par défaut)
-
-### Problème : Les notifications de nouveaux restaurants ne fonctionnent pas
-**Solution :**
-- Assurez-vous que le compte administrateur a `user_id = 1`
-- Vérifiez que l'email dans le code correspond à l'e-mail de celui ayant l'user_id = 1
-
-### Problème : Port 80 déjà utilisé
-**Solution :**
-- Fermez Skype ou autres applications utilisant le port 80
-- Ou modifiez le port dans la configuration Apache de WAMP
-
----
-
-## Crédits:
+## Crédits
 
 **Développeur :** Mehdi  
 **Projet :** BTS SIO - Application web de commande de repas (et +)
@@ -405,12 +326,12 @@ Le script SQL `install.sql` crée automatiquement 3 restaurants de démonstratio
 - A.Chevalier (tests bonus)
 - YanisCDN (Testeur originel)
 
-
 **Technologies tierces :**
-- [Vanta.js](https://www.vantajs.com/) - Effets de fonds 3D animés
-- [Leaflet.js](https://leafletjs.com/) - Cartographie interactive
+- [Three.js](https://threejs.org/) et [Vanta.js](https://www.vantajs.com/) - Fonds 3D animés
+- [Leaflet.js](https://leafletjs.com/) et [OpenStreetMap](https://www.openstreetmap.org/) - Cartographie et adresses
 - [Chart.js](https://www.chartjs.org/) - Graphiques statistiques
-- [Google reCAPTCHA (v2)](https://www.google.com/recaptcha/) - Protection anti-spam
+- [PHPMailer](https://github.com/PHPMailer/PHPMailer) - Envoi d'emails
+- [Google reCAPTCHA (v2)](https://www.google.com/recaptcha/) - Protection anti-robots
 
 **Musiques et sons :**
 - Nintendo eShop OST/Nintendo 3DS/WiiU System Music (téléchargé depuis Youtube) / Animal Crossing OST (usage éducatif uniquement)
@@ -421,7 +342,7 @@ Le script SQL `install.sql` crée automatiquement 3 restaurants de démonstratio
 
 Ce projet est réalisé dans un cadre éducatif (BTS SIO). Tous droits réservés.
 
-**Utilisation à des fins éducatives uniquement.**
+**Utilisation à des fins éducatives uniquement.** Voir `Licence propriétaire.md`.
 
 ---
 

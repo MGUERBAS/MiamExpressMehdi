@@ -1,8 +1,10 @@
-# Audit fonctionnel — FoodHub
+# Fonctionnalités de FoodHub
+
+> **Mise à jour : 25/12/2026** (version 3.5.0), d'après le code et la structure de la base de données.
 
 Projet PHP procédural (BTS SIO) simulant une plateforme de commande de repas en ligne
-multi-restaurants, avec comptes client/propriétaire/admin, panier, paiement simulé,
-avis, forum communautaire et back-office d'administration.
+multi-restaurants, avec comptes client/propriétaire, administration, panier, paiement simulé,
+avis et forum.
 
 ---
 
@@ -10,326 +12,310 @@ avis, forum communautaire et back-office d'administration.
 
 | Aspect | Détail |
 |---|---|
-| Objectif | Plateforme de commande de repas (type Uber Eats) — projet pédagogique |
-| Paiements | **Entièrement simulés**, aucune transaction réelle (`checkout.php`, `paiement_simule.php`) |
-| Types de comptes | `client`, `proprietaire`, `admin` (implicite via `type_compte`/`role`) |
-| Premier compte | `user_id = 1` devient automatiquement admin à la première installation (`login.php`) |
-| Connexion | Email/mot de passe **ou** Google OAuth 2.0 |
-| Hébergement | AlwaysData (MySQL/MariaDB + PHP-FPM) |
+| Objectif | Plateforme de commande de repas (type Uber Eats), projet pédagogique |
+| Paiements | **Entièrement simulés**, aucune transaction réelle |
+| Types de comptes | `client` ou `proprietaire` (`users.type_compte`) |
+| Administrateur | Compte dont `users.role` vaut `admin`, en plus de son type de compte |
+| Connexion | Email/mot de passe ou Google OAuth 2.0 (signalé indisponible dans la FAQ du site) |
+| Hébergement | AlwaysData : PHP 8.4, MariaDB 11.4 |
+| Base de données | 33 tables |
+| Application | PWA (manifeste + service worker) et APK Android |
 
 ---
 
 ## 2. Authentification et gestion des comptes
 
 ### 2.1 Inscription (`register.php`)
-- Formulaire classique (nom, email, téléphone, mot de passe, adresse, type de compte).
-- Choix **email réel** (vérification obligatoire par lien) ou **email fictif** (activation immédiate,
-  mais fonctionnalités limitées — pas de mot de passe oublié par mail).
-- Les comptes **propriétaire** ne peuvent pas avoir d'email fictif (vérification forcée côté serveur
-  même si le JS désactive la case à cocher).
-- Détection "première installation" (`nb_users == 0`) : le premier compte créé devient admin.
-- Connexion automatique après inscription + redirection vers `tos.php` (acceptation CGU).
+- Nom, email, téléphone, mot de passe, adresse et type de compte.
+- Mot de passe de **8 à 72 caractères**, nom de 45 caractères maximum et sans lien.
+- **Email réel** (lien de vérification) ou **email fictif** (activation immédiate, fonctions limitées).
+- Un compte **propriétaire** doit avoir un email réel (vérifié côté serveur).
+- Anti-robots : champ piège invisible et 5 inscriptions par heure et par IP.
+- Connexion automatique, puis redirection vers `tos.php`.
 
 ### 2.2 Connexion (`login.php`)
-- reCAPTCHA v2 obligatoire (`config_recaptcha.php`).
-- Anti brute-force : max 5 tentatives / 5 min par IP (table `tentatives_conn`), nettoyage quotidien.
-- Blocage des comptes désactivés avec message explicite + lien de contact admin.
-- `session_regenerate_id(true)` après authentification (anti session-fixation).
-- Détection "nouveau compte" / "connexion quotidienne" pour déclencher l'animation de bienvenue.
-- **Mot de passe oublié** en AJAX (sans rechargement) :
-  - Email réel + vérifié → envoi d'un lien de reset à durée limitée (1h, table `email_tokens`).
-  - Email fictif → formulaire de changement de mot de passe **inline**, avec un jeton de session
-    temporaire (`forgot_fictif_user`/`forgot_fictif_token`, expirant à 10 min) pour éviter d'exposer
-    l'`user_id` côté client.
-  - Réponse volontairement floue en cas de compte introuvable (anti-énumération d'emails).
+- reCAPTCHA v2 obligatoire.
+- 5 échecs maximum par IP sur 5 minutes (`tentatives_conn`).
+- Comptes désactivés bloqués, avec un lien vers le contact.
+- Identifiant de session renouvelé après la connexion.
+- Animation de bienvenue pour un nouveau compte ou la première connexion du jour.
+- **Mot de passe oublié** en AJAX : lien valable 1 h pour un compte actif avec email réel vérifié,
+  3 envois par heure. La réponse est toujours la même, pour ne pas révéler les adresses inscrites.
+  Un compte à email fictif doit passer par l'administrateur.
 
-### 2.3 Connexion Google OAuth (`foodhub_google_login.php`, `google_callback.php`)
-- Flow OAuth 2.0 standard avec paramètre `state` anti-CSRF stocké en session.
-- Scopes minimalistes : `openid email profile`.
-- 3 cas gérés au callback :
-  1. `google_id` déjà connu → connexion directe (met à jour uniquement la photo Google).
-  2. Email existant sans compte Google lié → liaison automatique du compte.
-  3. Aucun compte → création d'un compte `client` avec mot de passe aléatoire inutilisable, puis
-     redirection vers `completer_profil.php` (choix type de compte, téléphone, adresse, mot de passe
-     optionnel pour pouvoir se connecter aussi sans Google).
-- `passer_etape.php` permet de sauter cette étape (protégé par jeton CSRF transmis en query string).
+### 2.3 Connexion Google (`foodhub_google_login.php`, `google_callback.php`)
+- Paramètre `state` contre le CSRF, accès limité à `openid email profile`, email certifié par Google exigé.
+- Compte Google déjà connu : connexion directe.
+- Email déjà inscrit : liaison automatique, seulement si l'adresse FoodHub est réelle et vérifiée.
+- Aucun compte : création d'un compte client, puis `completer_profil.php` (étape que l'on peut passer).
 
-### 2.4 Vérification d'email (`verify_email.php`)
-- Jetons à usage unique, expiration 24h, gère aussi bien la vérification initiale que le
-  **changement d'adresse email** (`new_email` en attente tant que non cliqué).
+### 2.4 Sessions
+- `users.session_version` augmente à chaque changement ou réinitialisation du mot de passe :
+  **les autres appareils sont déconnectés**.
+- Une session dont le compte a été supprimé est fermée.
+- Le mot de passe actuel est redemandé pour changer de mot de passe ou d'email et pour supprimer le compte
+  (5 essais par 15 minutes), sauf connexion Google.
 
-### 2.5 Suppression de compte (`delete_account.php` → `delete_user_helper.php`)
-- Fonction centralisée `fh_delete_user()` utilisée aussi bien pour l'auto-suppression que pour la
-  suppression par un admin (`admin_users.php`).
-- Purge en cascade : photos, avis (+ images), restaurants/plats du propriétaire, panier, favoris,
-  commandes, notifications, tokens email, préférences, stats de profil.
-- **Anonymisation** plutôt que suppression pour le forum (`auteur_supprime = 1`, contenu conservé
-  pour préserver les discussions publiques) — cohérent avec la mention RGPD des CGU.
-- Révocation du token Google si applicable.
-- Email de confirmation de suppression envoyé (si email réel vérifié).
+### 2.5 Vérification d'email (`verify_email.php`)
+- Lien à usage unique valable 24 h, utilisé aussi pour un **changement d'adresse**.
 
-### 2.6 Export de données personnelles (`export_mes_donnees.php`)
-- Conformité RGPD Art. 20 : export **JSON** téléchargeable ou **PDF** (page HTML imprimable stylée).
-- Contenu : infos compte, préférences, commandes + détail plats, avis, favoris, topics/messages
-  forum, restaurants (si propriétaire), stats de profil.
+### 2.6 Suppression de compte (`delete_account.php`, `delete_user_helper.php`)
+- Même fonction pour la suppression par l'utilisateur et par un administrateur.
+- Supprime photos, avis, votes, panier, favoris, commandes, notifications, préférences et traces techniques.
+- Restaurants **sans commande** : supprimés. Restaurants **avec des commandes** : transférés au compte n° 1 et masqués,
+  pour garder l'historique des clients.
+- Forum : messages conservés mais anonymisés.
+- Le compte n° 1 et le dernier administrateur sont protégés.
+- Email de confirmation si l'adresse est vérifiée.
+
+### 2.7 Export des données (`export_mes_donnees.php`)
+- RGPD art. 20 : JSON à télécharger ou page imprimable en PDF.
 
 ---
 
 ## 3. Profils utilisateurs
 
-### 3.1 Profil privé (`profile.php` / `profile_proprio.php`)
-- Édition : nom, téléphone, adresse (autocomplétion Nominatim), description, couleur de fond
-  (Vanta), photo (upload sécurisé), mot de passe.
-- Sauvegarde **AJAX sans rechargement** sauf si une image est jointe (barre "modifications non
-  sauvegardées" générique, `assets/unsaved_changes.js`).
-- Gestion fine de l'email : badge (vérifié/non vérifié/fictif), renvoi de l'email de vérification,
-  changement d'adresse avec re-vérification obligatoire pour un email réel.
-- Les propriétaires sont redirigés vers `profile_proprio.php` et **ne peuvent pas** utiliser un email
-  fictif (alerte bloquante si c'est le cas, ex. après migration Google).
-- Liste des restaurants du propriétaire + lien vers les statistiques de vente.
+### 3.1 Profil privé (`profile.php`, `profile_proprio.php`)
+- Nom, téléphone, adresse (autocomplétion), description, couleur du profil public, photo, mot de passe.
+- Enregistrement en AJAX avec la barre « modifications non enregistrées ».
+- Email : état (vérifié, non vérifié, fictif), renvoi du lien, changement d'adresse.
+- Propriétaire : liste de ses restaurants et accès aux statistiques.
 
 ### 3.2 Profil public (`profil_public.php`)
-- Vue publique : photo, badge (admin/propriétaire/client), description, statistiques (avis postés,
-  nb visites, ancienneté), statut **en ligne** (basé sur `sessions_actives`, fenêtre de 5 min),
-  derniers avis, restaurants (si propriétaire).
-- **Option "profil privé"** (`user_preferences.profil_prive`) : masque le contenu aux autres
-  utilisateurs (le propriétaire et les admins gardent l'accès complet).
-- Compteur de visites incrémenté sauf pour le propriétaire lui-même.
+- Photo, badge, description, statistiques, statut en ligne, derniers avis, restaurants.
+- Option **profil privé** : contenu masqué aux autres utilisateurs, sauf aux administrateurs.
+- Compteur de visites.
 
 ---
 
-## 4. Restaurants et menus
+## 4. Accueil (`home.php`)
 
-### 4.1 Listing (`restaurants.php`)
-- Filtres combinables : propriétaire, tranche de prix moyen (calculée par sous-requête `AVG(prix)`),
-  recherche texte AJAX (`search_restaurants.php`).
-- Pagination côté serveur + rendu AJAX (skeleton loaders pendant le chargement).
-- Carte interactive **Leaflet/OpenStreetMap** avec marqueurs synchronisés aux filtres actifs.
-- Regroupement des restaurants par propriétaire.
-- Bouton favoris (❤️) en AJAX pour les utilisateurs connectés.
-- Restaurants **fermés** (`ouvert = 0`) affichés grisés avec overlay, action "Modifier" visible
-  seulement pour le propriétaire.
-
-### 4.2 Fiche restaurant / menu (`menu.php`)
-- Plats groupés par catégorie (`entree`, `plat`, `accompagnement`, `boisson`, `dessert`, `sauce`)
-  avec filtres par onglets.
-- Ajout au panier en AJAX + moteur de **recommandations** ("les clients ont aussi commandé",
-  `get_recommendations.php`, basé sur la co-occurrence dans `commande_plats`).
-- Section avis : publication (AJAX), modification, suppression, like/dislike, réponse du
-  propriétaire, **signalement** (`signaler_avis.php`) avec anti-doublon et anti-auto-signalement.
-- Upload de photo sur un avis (5 Mo max, type MIME vérifié).
-- Musique d'ambiance et couleur de fond personnalisables par le propriétaire
-  (`musiques_menu_helper.php` — whitelist stricte côté serveur, jamais d'URL arbitraire).
-- `menu_print.php` : version imprimable/PDF (CSS `@media print` dédié).
-- Balises Open Graph dynamiques (prévisualisation de lien).
-
-### 4.3 Gestion propriétaire (`vendor_add_restaurant.php`, `vendor_edit_restaurant.php`)
-- Création avec plats en masse (formulaire dynamique JS), upload d'image par plat.
-- **Modération automatique du contenu** à la création ET à chaque modification (`detection_NSFW.php`) :
-  - Score < 10 → accepté.
-  - Score 10-19 → accepté mais **repasse en attente de vérification admin** (`verified = 0`) +
-    notification à l'admin (`user_id = 1`).
-  - Score ≥ 20 → **refus immédiat** (sauf si l'auteur est admin).
-- Édition inline (clic pour modifier) de la description d'un plat, avec re-vérification du contenu.
-- Blocage anti-resoumission : un contenu identique à un restaurant **refusé par un admin** ne peut
-  pas être resoumis avant 72h (`moderation_helper.php`, hash SHA-256 du contenu normalisé).
-- Toggle "restaurant ouvert/fermé" (masque les commandes sans supprimer la fiche).
-- Suppression en cascade (plats + images physiques).
-
-### 4.4 Vérification automatique (`auto_verify_restaurant.php`)
-- Script **CRON** (toutes les 10 min sur AlwaysData) qui traite les restaurants non vérifiés depuis
-  plus de 10 minutes : ré-applique `fh_verify_restaurant()` et accepte/refuse automatiquement.
-- Accès web protégé par clé secrète (`CRON_SECRET` en variable d'environnement, comparaison
-  `hash_equals`), sinon HTTP 403.
-- Journalisation dans `php_errors.log` de chaque décision (score, raison).
-
-### 4.5 Favoris (`mes_favoris.php`, `toggle_favori.php`)
-- Ajout/retrait AJAX avec vérification CSRF, contrainte d'unicité en base
-  (`UNIQUE (user_id, restaurant_id)`).
-
-### 4.6 "Surprenez-moi !" (`surprise_me.php`)
-- Sélection aléatoire de 3 à 5 plats dont le total respecte un budget min/max saisi par l'utilisateur,
-  puis ajout groupé au panier.
+- Compteurs : restaurants, commandes, panier, utilisateurs inscrits.
+- **Utilisateurs en ligne**, actualisé toutes les 5 secondes.
+- « Surprenez-moi ! », 3 dernières commandes, sujets actifs du forum (actualisés toutes les 10 secondes).
+- Restaurants recommandés : note moyenne d'au moins **3,5** ou restaurant encore sans avis.
+- Mur des avis de 4 étoiles et plus.
+- **Annonces** : panneau latéral, et fenêtre pour les annonces pas encore vues (`annonces_vues`),
+  fermée uniquement par son bouton.
+- Musique d'ambiance en lecture aléatoire, avec piste précédente/suivante.
 
 ---
 
-## 5. Panier et commandes
+## 5. Restaurants et menus
 
-### 5.1 Panier (`panier.php`, `update_panier.php`, `recalcul_panier.php`, `get_panier_count.php`)
-- Un panier peut mélanger des plats de **plusieurs restaurants**.
-- Mise à jour de quantité en AJAX avec recalcul serveur du sous-total/réduction/total
-  (jamais de calcul de prix fait côté client uniquement).
-- **Codes de réduction** (coupons) : pourcentage ou montant fixe, éventuellement limités à un
-  restaurant précis ou à une période ; le panier recalcule dynamiquement l'éligibilité.
-- Badge panier dans la sidebar, rafraîchi par polling toutes les 1 s.
+### 5.1 Liste (`restaurants.php`)
+- Filtres par propriétaire et par prix moyen, recherche AJAX, pagination de 12 restaurants.
+- Carte **Leaflet/OpenStreetMap** synchronisée avec les filtres.
+- Favoris en AJAX. Restaurants fermés grisés.
 
-### 5.2 Checkout (`checkout.php`)
-- Recalcule le total et la réduction **côté serveur** (jamais de confiance dans le panier client).
-- Transaction SQL : création de la commande, lignes `commande_plats`, incrément d'utilisation du
-  coupon, vidage du panier.
-- Deux chemins selon le mode de paiement :
-  - `livraison` (paiement à la livraison) → commande directement `en_attente`, pas de simulation
-    de carte.
-  - `carte`/`paypal` → redirection vers `paiement_simule.php`.
+### 5.2 Fiche restaurant (`menu.php`)
+- Plats groupés par catégorie (entrée, plat, accompagnement, boisson, dessert, sauce) avec filtres.
+- **Plats indisponibles** affichés sans bouton d'ajout au panier.
+- Ajout au panier en AJAX, puis suggestions « Les clients ont aussi commandé ».
+- Description longue dans une fenêtre de détail.
+- Musique et couleur de fond choisies par le propriétaire.
+- Carte imprimable (`menu_print.php`) et aperçu de lien pour les réseaux sociaux.
 
-### 5.3 Paiement simulé (`paiement_simule.php`)
-- Permet d'utiliser tout ou partie du **solde FoodHub** (slider + raccourcis %) pour régler la
-  commande, le reste étant "payé" fictivement.
-- Débit atomique du solde (`UPDATE ... WHERE solde >= ?`) pour éviter une race condition en cas de
-  double-soumission.
-- Passage à `en_preparation` protégé par `WHERE statut = 'en_attente'` (idempotence).
+### 5.3 Gestion par le propriétaire (`vendor_add_restaurant.php`, `vendor_edit_restaurant.php`)
+- Création du restaurant avec ses plats et leurs photos.
+- Interrupteur **ouvert/fermé** du restaurant et interrupteur **disponible/indisponible** de chaque plat,
+  enregistrés en AJAX.
+- **Modération automatique** à la création et à chaque modification (`detection_NSFW.php`) :
+  - score inférieur à 10 : accepté ;
+  - score de 10 à 19 : remis en attente de vérification ;
+  - score de 20 ou plus : refusé.
+- Un contenu refusé par un administrateur ne peut pas être renvoyé à l'identique pendant 72 h.
+- Suppression **interdite si le restaurant a déjà des commandes**. Sinon, suppression complète :
+  plats, avis, votes, favoris, paniers et images.
 
-### 5.4 Portefeuille FoodHub (`approvisionnement.php`, `process_approvisionnement.php`)
-- Simulation de recharge par carte bancaire : **numéro de carte jamais stocké**, seuls les 4 derniers
-  chiffres sont conservés (`carte_masquee`).
-- Validations : longueur/format du numéro, date d'expiration future, CVV, montant entre 5 € et 500 €.
-- Historique unifié (approvisionnements + cadeaux envoyés/reçus) avec filtres et animation de
-  mise à jour du solde ("molette").
+### 5.4 Vérification automatique (`auto_verify_restaurant.php`)
+- Tâche planifiée toutes les 10 minutes, pour les restaurants non validés créés il y a plus de 10 minutes.
+- Score inférieur à 10 : restaurant validé. Sinon : restaurant supprimé.
+- Un restaurant qui a déjà des commandes est laissé à l'administrateur.
+- Accès web protégé par `CRON_SECRET`.
+- Le propriétaire est **notifié** de l'acceptation ou du refus, comme pour une décision d'administrateur.
 
-### 5.5 Cadeaux entre utilisateurs (`envoyer_cadeau.php`)
-- Transfert de solde d'un utilisateur à un autre (1 € à 500 €), avec message optionnel.
-- Anti-flood (3 cadeaux / 5 min), interdiction de s'auto-envoyer un cadeau, vérification de solde
-  suffisant + déduction atomique, notification au destinataire.
+### 5.5 Favoris et « Surprenez-moi ! »
+- `mes_favoris.php` : liste des restaurants favoris.
+- `surprise_me.php` : 3 à 5 plats disponibles choisis au hasard dans un budget, puis ajout groupé au panier.
 
-### 5.6 Suivi de commande (`suivi_commande.php`, `update_order_status.php`, `reorder_command.php`)
+---
+
+## 6. Panier et commandes
+
+### 6.1 Panier (`panier.php`)
+- Plats de **plusieurs restaurants** dans une même commande, 99 exemplaires maximum par plat.
+- Totaux recalculés côté serveur.
+- Plats indisponibles et restaurants fermés signalés directement dans le panier.
+- **Codes de réduction** : pourcentage ou montant, pour tout le panier ou un seul restaurant
+  (10 essais par 5 minutes).
+- Compteur du menu actualisé toutes les 5 secondes quand l'onglet est visible.
+
+### 6.2 Validation (`checkout.php`)
+- Prix, coupon, ouverture des restaurants et disponibilité des plats revérifiés côté serveur.
+- Création de la commande dans une transaction, avec un numéro propre à chaque client.
+- Modes proposés : carte (simulée) ou paiement à la livraison.
+
+### 6.3 Paiement simulé (`paiement_simule.php`)
+- Utilisation de tout ou partie du solde FoodHub.
+- Débit du solde et changement de statut protégés contre la double validation.
+
+### 6.4 Suivi (`suivi_commande.php`, `update_order_status.php`)
 - Statuts : `en_attente → en_preparation → en_livraison → livree`, ou `annulee`.
-- **Progression automatique simulée** côté client (JS `setTimeout` par statut) qui appelle
-  `update_order_status.php` — seul le **propriétaire du restaurant** ou un admin peut faire avancer
-  une commande (le client ne peut que l'annuler).
-- Annulation possible tant que non `livree`/`annulee`, avec **remboursement automatique** du solde
-  éventuellement utilisé.
-- "Commander à nouveau" : réinjecte les articles d'une commande passée dans le panier (en filtrant
-  les plats qui n'existent plus).
-- Export de facture PDF/CSV (`export_invoice.php`), lecture strictement scopée à l'utilisateur
-  propriétaire de la commande.
+- Seul un propriétaire concerné ou un administrateur peut faire avancer une commande.
+- Une commande par carte non payée ne peut pas avancer.
+- Le client peut annuler tant que la commande est en attente ou en préparation :
+  le solde utilisé est remboursé et l'utilisation du coupon est rendue.
+- « Commander à nouveau » ne reprend que les plats encore commandables.
+- Facture : page à imprimer ou à enregistrer en PDF (`export_invoice.php`).
+
+### 6.5 Solde et cadeaux
+- Recharge simulée de 5 € à 500 €. Seuls les 4 derniers chiffres de la carte sont conservés.
+- Historique des recharges et des cadeaux.
+- Cadeau de 1 € à 500 € à un autre utilisateur, avec message, notification et limite de 3 envois par 5 minutes.
 
 ---
 
-## 6. Avis, notes et signalements
+## 7. Avis et signalements
 
-- **Publication** (`commenter.php`) : note 1-5, commentaire, photo optionnelle, anti-flood
-  (3 avis / 3 min), notification au propriétaire du restaurant, retour AJAX du HTML du nouvel avis.
-- **Modification** (`edit_comment.php`) : seul l'auteur peut modifier son propre avis.
-- **Vote** (`vote_comment.php`) : like/dislike avec verrouillage de ligne (`FOR UPDATE`) pour éviter
-  les incohérences de compteur en cas de double-clic concurrent ; toggle si on reclique le même vote.
-- **Réponse du propriétaire** : uniquement si le propriétaire n'est pas l'auteur de l'avis.
-- **Signalement** (`signaler_avis.php`) : crée un message admin structuré (`[avis_id:X][resto_id:Y]`)
-  exploitable par `admin_messages.php`/`notifications.php` ; anti-auto-signalement et anti-doublon
-  (même signaleur + même avis).
+- Note de 1 à 5, commentaire de 1000 caractères, photo facultative, 3 avis par 3 minutes.
+- Modification du texte par l'auteur.
+- Suppression par l'auteur ou par le propriétaire du restaurant.
+- Like/dislike, un vote par personne.
+- Réponse du propriétaire, avec notification à l'auteur.
+- Signalement à l'administrateur, une seule fois par avis et par personne.
 
 ---
 
-## 7. Forum
+## 8. Forum
 
-### 7.1 Liste des sujets (`forum.php`)
-- Catégories : restaurants, recettes, conseils, général. Filtrage côté client (sans rechargement).
-- Pagination serveur (15 sujets/page), tri par épinglé puis dernière activité.
-- Statistiques globales (sujets, messages, membres actifs).
-
-### 7.2 Fil de discussion (`forum_topic.php`)
-- Interface façon "chat" avec **polling AJAX** toutes les 3 secondes (nouveaux messages, suppressions
-  détectées par diff d'IDs), pas de WebSocket.
-- Réponses imbriquées (`parent_id`) avec aperçu du message cité.
-- Upload d'images (max 2 par message, 5 Mo chacune), recompression automatique
-  (redimensionnement à 1600 px max, GIF jamais recompressé pour préserver l'animation).
-- Notifications aux participants du sujet (hors auteur du nouveau message) qui n'ont pas désactivé
-  `notif_forum_actif`, avec distinction "réponse directe" vs "nouveau message dans le sujet suivi".
-- Suppression : auteur du message ou admin (les suppressions admin déclenchent un blocage
-  anti-resoumission de 72h sur ce contenu, `moderation_helper.php`).
-- **Anonymisation** des sujets/messages d'un compte supprimé (`auteur_supprime = 1`) plutôt que
-  suppression physique.
-- Prévisualisation OG minimaliste servie aux **bots de réseaux sociaux** (Discord, WhatsApp...) sans
-  exposer le contenu authentifié aux utilisateurs non connectés.
-- Actions admin : épingler, verrouiller, supprimer un sujet entier (avec purge des images associées).
-
-### 7.3 Widget de notifications forum (`widget_notifs_forum.php`, `get_forum_notifs.php`)
-- Widget flottant global, polling 5 s, badge de compteur, son de notification, minimisable,
-  masqué entièrement si l'utilisateur a désactivé les notifs forum dans ses paramètres.
+- Catégories : restaurants, recettes, conseils, général. 15 sujets par page.
+- Discussion façon messagerie, actualisée toutes les **3 secondes** (nouveaux messages et suppressions).
+- Réponses à un message avec aperçu, liens cliquables.
+- 2 images par message, 5 Mo chacune, avec recompression.
+- Limites : 7 messages par minute, 3 sujets par 10 minutes, 2000 caractères par réponse.
+- Suppression par l'auteur ou un administrateur. Un message supprimé par un administrateur ne peut pas être
+  republié pendant 72 h.
+- Administrateur : épingler, verrouiller ou supprimer un sujet.
+- Widget de notifications sur les pages du site, désactivable dans les paramètres.
+- Aperçu de lien pour Discord, WhatsApp, etc.
 
 ---
 
-## 8. Notifications (`notifications.php`)
+## 9. Notifications (`notifications.php`)
 
-- Types : commentaire sur son restaurant, réponse à son avis, cadeau reçu.
-- Marquage automatique "lu" à l'ouverture de la page.
-- **Section admin intégrée** (visible seulement si `fh_is_admin`) :
-  - Restaurants en attente de vérification (accepter/refuser manuellement, avec blocage
-    anti-resoumission en cas de refus).
-  - Signalements d'avis non traités (voir/gérer/ignorer).
+- Nouvel avis sur son restaurant, réponse à son avis, cadeau reçu, réponse de l'administrateur,
+  restaurant accepté ou refusé.
+- Les notifications restent dans l'historique même si l'avis ou le restaurant est supprimé.
+- Partie administrateur : restaurants à valider et signalements à traiter.
 
 ---
 
-## 9. Recherche
+## 10. Contact (`contact_admin.php`)
 
-- `search_restaurants.php` : recherche AJAX restaurants (nom/catégorie) + plats, avec échappement
-  des caractères spéciaux `LIKE` (anti-injection de motif).
-- `search_users.php` : autocomplétion utilisateur pour l'envoi de cadeaux (min. 2 caractères).
+- Accessible connecté ou non.
+- Visiteur : envoi par email, champ piège et 3 messages par heure et par IP.
+- L'administrateur répond par notification FoodHub ou par email.
 
 ---
 
-## 10. Administration
+## 11. Administration
 
 | Page | Fonction |
 |---|---|
-| `admin_users.php` | Liste des utilisateurs, désactivation/réactivation/suppression, historique des actions admin, protection du dernier compte admin actif et du compte `user_id = 1` |
-| `admin_messages.php` | Gestion des messages de contact (répondre par notification FoodHub ou par email réel via PHPMailer), filtres par type/statut |
-| `admin_coupons.php` | CRUD des codes de réduction (pourcentage/montant, période, usage max, limité à un restaurant) |
-| `admin_annonces.php` | CRUD des annonces affichées sur `home.php`, édition inline AJAX du message |
+| `admin_users.php` | Désactiver, réactiver ou supprimer un compte, historique des 20 dernières actions |
+| `admin_messages.php` | Lire, filtrer, supprimer et répondre aux messages |
+| `admin_coupons.php` | Créer, activer/désactiver et supprimer des codes de réduction |
+| `admin_annonces.php` | Créer et supprimer des annonces, modifier leur message |
+| `admin_maintenance.php` | Activer ou désactiver la maintenance |
+| `notifications.php` | Valider ou refuser un restaurant, voir ou ignorer un signalement |
 
-- Toutes les actions admin sont **journalisées** dans `admin_actions` (qui, quoi, quand, raison).
-- `fh_require_admin()` centralise la vérification (redirection ou JSON 403 selon le contexte AJAX).
+- Les actions sur les comptes, la validation des restaurants, et l'activation, la désactivation et la
+  suppression des coupons sont enregistrées dans `admin_actions`.
 
----
-
-## 11. Paramètres utilisateur (`parametres.php`)
-
-- Notifications forum temps réel (on/off).
-- Profil public restreint (privé) on/off.
-- Réduction des animations (gèle l'arrière-plan Vanta partout via `vanta_freeze.php`).
-- **Zoom d'affichage global** (80-150 %), appliqué via `zoom: var(--fh-zoom)` CSS sur `<html>`.
-- Style du menu latéral : sidebar classique ou grille d'icônes façon console.
+### Mode maintenance
+- État enregistré dans `parametres_site`.
+- Tout le site est bloqué (pages, formulaires, AJAX), sauf la connexion et l'administration.
+- Les pages déjà ouvertes détectent le début de la maintenance.
+- Les utilisateurs ne sont pas déconnectés.
 
 ---
 
-## 12. Fonctionnalités annexes
+## 12. Paramètres utilisateur (`parametres.php`)
 
-- **Lecteur média** (`media_player.php`) : lecteur YouTube custom (API IFrame), playlist mélangée
-  aléatoirement, mémorisation de la dernière vidéo via cookie.
-- **Stream en direct** (`stream_smash.php`) : embed YouTube/Twitch configurable par l'admin, avec
-  **mode automatique** détectant les lives (y compris non répertoriés) via l'API YouTube OAuth
-  (`youtube_auth.php`/`youtube_auth_callback.php`, refresh token stocké en base), polling 30 s,
-  verrou MySQL (`GET_LOCK`) pour éviter les appels API concurrents.
-- **Statistiques vendeur** (`statistiques_vendeur.php`) : CA total (corrigé des réductions
-  proportionnelles et des commandes annulées), panier moyen, plat le plus vendu, top 5 plats
-  (Chart.js), commandes des 7 derniers jours, filtre par restaurant avec vérification anti-IDOR
-  explicite (l'ID de restaurant fourni en GET est comparé à la liste des restaurants du propriétaire
-  connecté avant d'être utilisé dans une requête).
-- **Widget volume** (`slider_son.php`) : persistant via `localStorage`, présent sur (presque)
-  toutes les pages.
+- Notifications du forum, profil privé, réduction des animations.
+- **Zoom d'affichage** de 80 à 150 %.
+- Menu classique ou **grille d'icônes**.
 
 ---
 
-## 13. Pages statiques / légales
+## 13. Fonctionnalités annexes
 
-- `index.php` : landing page non connecté, vidéo de fond, liens inscription/connexion.
-- `apropos.php` : mission du projet, crédits, FAQ détaillée par thématique.
-- `tos.php` : CGU complètes (objet du site, comptes, contenu, paiements simulés, propriété
-  intellectuelle, RGPD, section dédiée à l'usage de Google OAuth, responsabilité, sanctions).
-- `404.php` : page d'erreur personnalisée et contextuelle selon le mot-clé détecté dans l'URL
-  demandée (restaurant, commande, avis, panier, admin, forum, coupon...).
-- `desactive.php` : page dédiée aux comptes désactivés (HTTP 403), avec lien de contact admin.
+- **Statistiques vendeur** : chiffre d'affaires après réductions, moyenne par commande, plat le plus vendu,
+  top 5, commandes des 7 derniers jours, filtre par restaurant.
+- **Lecteur média** (`media_player.php`) : playlist YouTube, lecture aléatoire, boucle, plein écran,
+  raccourcis clavier, reprise de la dernière vidéo.
+- **Volume** (`slider_son.php`) : réglage conservé d'une page à l'autre.
+- **Application** : manifeste PWA, icônes et APK Android à télécharger depuis `apropos.php`.
+- **Pages d'information** : `index.php`, `apropos.php` (FAQ), `tos.php`, `404.php`, `desactive.php`.
 
 ---
 
-## 14. Synthèse des rôles et permissions
+## 14. Sécurité
+
+- Requêtes préparées, échappement HTML, jeton CSRF sur les actions.
+- En-têtes de sécurité et politique CSP dans `db/config.php`.
+- Images : type réel et taille vérifiés, fichier renommé.
+- Limites d'actions sur les envois sensibles (`rate_limits`).
+- Secrets lus dans les variables d'environnement, jamais écrits dans le code.
+- Erreurs enregistrées dans les logs, jamais affichées.
+
+---
+
+## 15. Rôles et permissions
 
 | Action | Client | Propriétaire | Admin |
 |---|:---:|:---:|:---:|
-| Commander, laisser un avis, forum | ✅ | ✅ | ✅ |
-| Créer/gérer un restaurant | ❌ | ✅ (ses restos) | ✅ (tous) |
-| Répondre à un avis sur son resto | ❌ | ✅ | ✅ |
-| Voir stats de vente | ❌ | ✅ (ses restos) | — |
-| Valider/refuser un restaurant | ❌ | ❌ | ✅ |
-| Gérer utilisateurs/coupons/annonces | ❌ | ❌ | ✅ |
-| Faire avancer le statut d'une commande | ❌ | ✅ (ses commandes) | ✅ |
-| Épingler/verrouiller/supprimer un sujet forum | ❌ | ❌ | ✅ |
+| Commander, laisser un avis, participer au forum | ✅ | ✅ | ✅ |
+| Gérer un restaurant | ❌ | ✅ (les siens) | Les siens uniquement |
+| Répondre à un avis | ❌ | ✅ (ses restaurants) | Ses restaurants uniquement |
+| Supprimer l'avis d'un autre | ❌ | ✅ (ses restaurants) | Ses restaurants uniquement |
+| Faire avancer une commande | ❌ | ✅ (ses restaurants) | ✅ |
+| Valider ou refuser un restaurant en attente | ❌ | ❌ | ✅ |
+| Gérer comptes, coupons, annonces, messages, maintenance | ❌ | ❌ | ✅ |
+| Modérer le forum | ❌ | ❌ | ✅ |
+
+---
+
+## 16. Limites connues
+
+### Commandes
+- Le propriétaire n'a **aucune page listant les commandes reçues** et n'est pas notifié d'une nouvelle commande.
+  L'avancement automatique de `suivi_commande.php` ne marche que si l'acheteur est lui-même administrateur
+  ou propriétaire du restaurant.
+- Une commande par carte non payée ne peut pas être reprise depuis le suivi (aucun bouton « Payer »).
+- L'adresse saisie dans le panier n'est pas enregistrée avec la commande. La facture utilise l'adresse
+  actuelle du profil.
+- Le solde FoodHub ne peut pas être utilisé avec le paiement à la livraison.
+- PayPal est prévu dans le code et la base, mais pas proposé dans le panier.
+
+### Administration
+- Un restaurant au score de 10 à 19 est censé attendre l'administrateur, mais la vérification automatique le supprime
+  à son prochain passage s'il n'a pas de commande. Cela concerne aussi un restaurant déjà validé puis modifié.
+- La réponse d'un administrateur par notification est limitée par la colonne `notifications.message` (255 caractères).
+- Un administrateur reçoit les signalements d'avis, mais ne peut pas supprimer l'avis (sauf sur son restaurant).
+- Aucune page pour gérer ou retirer un restaurant déjà validé.
+- Le rôle `admin` ne se donne que dans la base de données, y compris pour le premier compte d'une nouvelle
+  installation.
+- Annonces : ni modification du titre et des dates, ni bouton pour les désactiver. Coupons : pas de modification.
+
+### Avis, forum et statistiques
+- La note et la photo d'un avis ne sont pas modifiables. Il n'est pas nécessaire d'avoir commandé pour donner un avis.
+- Les messages du forum ne sont ni modifiables ni signalables, malgré les colonnes `modifie` et `date_modification`.
+- Statistiques : période fixe de 7 jours, jours sans commande absents du graphique, commandes non payées
+  comptées dans le chiffre d'affaires.
+
+### Technique
+- Le service worker ne gère pas le mode hors ligne.
+- « Réduire les animations » n'agit que sur le fond animé.
+- Tables sans utilisation trouvée dans le code : `bridge_messages`, `notify_list`, `notify_log`, `captcha_logs`.
