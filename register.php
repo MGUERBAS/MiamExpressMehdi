@@ -52,6 +52,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (preg_match('~https?://|www\.|[a-z0-9-]+\.(cc|com|net|ru|top|xyz|io)\b~i', $nom)) {
       $errors[] = "Le nom ne peut pas contenir de lien.";
     }
+    if (preg_match('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $nom)) {
+      $errors[] = "Le nom ne peut pas contenir de caractères de contrôle Unicode.";
+    }
     if (!empty($errors)) {
       // CSRF invalide ou autre erreur == on ne crée rien
     } elseif ($nom === '' || $email === '' || $motdepasse === '') {
