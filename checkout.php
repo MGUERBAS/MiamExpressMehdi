@@ -3,6 +3,8 @@
 session_start();
 require_once 'db/config.php';
 require_once __DIR__ . '/csrf_helper.php';
+require_once __DIR__ . '/moderation_helper.php';
+
 if (!isset($_SESSION['user_id'])) { header('Location: login.php'); exit; }
 $uid = (int)$_SESSION['user_id'];
 
@@ -160,6 +162,8 @@ try {
     // et suivra son cours normal (en_preparation -> en_livraison -> livree), le règlement
     // se faisant en espèces/carte directement auprès du livreur.
     if ($mode === 'livraison') {
+        // Commande ferme : on prévient les propriétaires (par carte, c'est fait après le paiement)
+        fh_notifier_nouvelle_commande($conn, (int)$commande_id);
         header("Location: suivi_commande.php?commande_id=".$commande_id);
         exit;
     }
