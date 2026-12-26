@@ -59,6 +59,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sauvegarder_prefs']))
         WHERE user_id = ?
     ")->execute([$notif_forum, $reduire_animations, $profil_prive, $zoom_affichage, $style_sidebar, $uid]);
 
+    // Style des commandes reçues : whitelist stricte, et la requête ne modifie que les comptes propriétaires
+    if (in_array($_POST['style_commandes'] ?? '', ['foodhub', 'eshop'], true)) {
+        $conn->prepare("
+            UPDATE user_preferences up
+            JOIN users u ON u.user_id = up.user_id
+            SET up.style_commandes = ?
+            WHERE up.user_id = ? AND u.type_compte = 'proprietaire'
+        ")->execute([$_POST['style_commandes'], $uid]);
+    }
+
     $_SESSION['pref_msg'] = '✅ Préférences sauvegardées !';
     header('Location: parametres.php');
     exit;
@@ -77,6 +87,7 @@ $user = $stmt_user->fetch();
 
 $zoom_actuel          = (int)($prefs['zoom_affichage'] ?? 100);
 $style_sidebar_actuel = ($prefs['style_sidebar'] ?? 'classique') === 'grille' ? 'grille' : 'classique';
+$style_commandes_actuel = ($prefs['style_commandes'] ?? 'foodhub') === 'eshop' ? 'eshop' : 'foodhub';
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -244,6 +255,34 @@ $style_sidebar_actuel = ($prefs['style_sidebar'] ?? 'classique') === 'grille' ? 
                 </label>
             </div>
         </div>
+
+        <?php if ($user['type_compte'] === 'proprietaire'): ?>
+        <!-- Section Style des commandes reçues (propriétaires uniquement) -->
+        <div class="pref-section">
+            <h3>🧾 Style des commandes reçues</h3>
+            <p class="pref-description">
+                Choisis l'apparence de la page où tu gères les commandes de tes restaurants.
+            </p>
+
+            <div class="sidebar-style-wrapper">
+                <input type="radio" name="style_commandes" id="style_commandes_foodhub" value="foodhub"
+                       <?= $style_commandes_actuel === 'foodhub' ? 'checked' : '' ?>>
+                <label for="style_commandes_foodhub" class="sidebar-style-card">
+                    <span class="sidebar-style-icon">🍔</span>
+                    <span class="sidebar-style-label">FoodHub</span>
+                    <span class="sidebar-style-desc">Cartes en verre et couleurs de l'accueil.</span>
+                </label>
+
+                <input type="radio" name="style_commandes" id="style_commandes_eshop" value="eshop"
+                       <?= $style_commandes_actuel === 'eshop' ? 'checked' : '' ?>>
+                <label for="style_commandes_eshop" class="sidebar-style-card">
+                    <span class="sidebar-style-icon">🎮</span>
+                    <span class="sidebar-style-label">eShop</span>
+                    <span class="sidebar-style-desc">Cartes brillantes et boutons en relief, façon console.</span>
+                </label>
+            </div>
+        </div>
+        <?php endif; ?>
 
         <button type="submit" class="btn-sauvegarder">💾 Sauvegarder les paramètres</button>
     </form>
