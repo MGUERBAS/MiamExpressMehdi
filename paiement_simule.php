@@ -3,6 +3,7 @@
 session_start();
 require_once 'db/config.php';
 require_once __DIR__ . '/csrf_helper.php';
+require_once __DIR__ . '/moderation_helper.php';
 if (!isset($_SESSION['user_id'])) { header('Location: login.php'); exit; }
 $uid = (int)$_SESSION['user_id'];
 $commande_id = (int)($_GET['commande_id'] ?? 0);
@@ -81,6 +82,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       }
 
       $conn->commit();
+
+      // Paiement confirmé : on prévient les propriétaires
+      fh_notifier_nouvelle_commande($conn, $commande_id);
       header("Location: suivi_commande.php?commande_id=".$commande_id);
       exit;
 
