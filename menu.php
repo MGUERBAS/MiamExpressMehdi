@@ -7,6 +7,7 @@ require_once 'db/config.php';
 require_once 'csrf_helper.php';
 require_once 'auth_helper.php';
 require_once 'musiques_menu_helper.php';
+require_once __DIR__ . '/moderation_helper.php';
 
 if (!isset($_GET['restaurant_id'])) {
     abort_404('restaurant');
@@ -150,7 +151,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt2->execute([$comment['restaurant_id'], $uid]);
             $isOwner = $stmt2->fetchColumn() > 0;
 
-            if ($uid === (int)$comment['user_id'] || $isOwner) {
+            // Un administrateur peut aussi supprimer un avis (modération des signalements)
+            $isAdmin = fh_is_admin($conn);
+
+            if ($uid === (int)$comment['user_id'] || $isOwner || $isAdmin) {
                 $stmt3 = $conn->prepare("DELETE FROM avis_votes WHERE avis_id=?");
                 $stmt3->execute([$cid]);
                 // On garde les notifications (historique) mais on les détache du commentaire supprimé
@@ -161,6 +165,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $img = (string)($comment['image_path'] ?? '');
                 if ($img !== '' && strpos($img, 'uploads/avis/') === 0 && strpos($img, '..') === false) {
                     @unlink(__DIR__ . '/' . $img);
+                }
+                // Les signalements de cet avis n'ont plus lieu d'être : on les classe
+                $conn->prepare("
+                    UPDATE messages_admin SET reponse_admin = 'Avis supprimé', lu = 1
+                    WHERE type_message = 'signalement' AND sujet LIKE ?
+                      AND (reponse_admin IS NULL OR reponse_admin = '')
+                ")->execute(['%[avis_id:' . $cid . ']%']);
+                // Suppression par un administrateur : on prévient l'auteur de l'avis
+                if ($isAdmin && !$isOwner && $uid !== (int)$comment['user_id']) {
+                    fh_notifier_proprietaire($conn, (int)$comment['user_id'], "Ton avis sur ce restaurant a été supprimé par un administrateur.", (int)$comment['restaurant_id']);
                 }
                 $_SESSION['message'] = "💬 Commentaire supprimé avec succès !";
             }
@@ -385,7 +399,7 @@ $type_labels = [
         </button>
       <?php endif; ?>
 
-      <?php if ($uid === (int)$a['user_id'] || $uid === (int)$restaurant['owner_id']): ?>
+      <?php if ($uid === (int)$a['user_id'] || $uid === (int)$restaurant['owner_id'] || fh_is_admin($conn)): ?>
         <form method="post" class="form" onsubmit="return confirm('Supprimer ce commentaire ?');">
           <input type="hidden" name="delete_comment_id" value="<?= (int)$a['avis_id'] ?>">
           <?= fh_csrf_field() ?>
