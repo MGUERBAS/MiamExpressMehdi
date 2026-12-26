@@ -338,7 +338,11 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <?php foreach ($notifications as $n): ?>
           <div class="notif-card <?= $n["is_read"] ? "read" : "unread" ?> <?= $n["notif_type"] === "cadeau" ? "notif-cadeau" : "" ?>">
             <div class="notif-head">
-              <h3><?= $n["notif_type"] === "cadeau" ? "🎁 Cadeau reçu" : htmlspecialchars($n["nom_restaurant"] ?? "Notification") ?></h3>
+              <?php if ($n["notif_type"] === "commande"): ?>
+                <h3>🧾 Nouvelle commande<?= !empty($n["nom_restaurant"]) ? " - " . htmlspecialchars($n["nom_restaurant"]) : "" ?></h3>
+              <?php else: ?>
+                <h3><?= $n["notif_type"] === "cadeau" ? "🎁 Cadeau reçu" : htmlspecialchars($n["nom_restaurant"] ?? "Notification") ?></h3>
+              <?php endif; ?>
             </div>
             <div class="notif-message"><?= htmlspecialchars($n["notif_message"]) ?></div>
 
@@ -359,6 +363,8 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <div class="notif-actions">
               <?php if ($n["notif_type"] === "cadeau"): ?>
                 <a class="btn" href="approvisionnement.php" style="background:linear-gradient(135deg,#4CAF50,#66bb6a);">💰 Voir mon solde</a>
+              <?php elseif ($n["notif_type"] === "commande"): ?>
+                <a class="btn" href="commandes_recues.php">🧾 Voir mes commandes</a>
               <?php elseif (!empty($n["restaurant_id"]) && $n["nom_restaurant"] !== null):
                 $href = "menu.php?restaurant_id=" . (int) $n["restaurant_id"];
                 if (!empty($n["avis_id"]))
