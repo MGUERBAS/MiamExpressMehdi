@@ -308,7 +308,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax']) && isset($_PO
           $stmt_prev_img->execute([$parent_id]);
           $nb_prev_images = (int)$stmt_prev_img->fetchColumn();
           $parent_preview = [
-              'contenu' => forum_preview_text($prev_row['contenu'], $nb_prev_images),
+              'contenu' => htmlspecialchars(forum_preview_text($prev_row['contenu'], $nb_prev_images), ENT_QUOTES, 'UTF-8'),
               'nom_user' => $prev_row['nom_user']
           ];
       }
@@ -318,7 +318,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax']) && isset($_PO
       'success' => true,
       'message' => [
         'message_id'     => (int) $message_id,
-        'contenu'        => $contenu,
+        'contenu'        => htmlspecialchars($contenu, ENT_QUOTES, 'UTF-8'),
         'nom_user'       => $user['nom_user'] ?? 'Utilisateur supprimé',
         'timestamp'      => time(),
         'date_formatted' => date('d/m/Y à H:i'),
@@ -403,7 +403,7 @@ if (isset($_GET['poll']) && $_GET['poll'] === '1' && isset($_GET['last_message_i
             $stmt_p_img = $conn->prepare("SELECT COUNT(*) FROM forum_message_images WHERE message_id = ?");
             $stmt_p_img->execute([$msg['parent_id']]);
             $nb_p_images = (int)$stmt_p_img->fetchColumn();
-            $parent_preview = ['contenu' => forum_preview_text($p['contenu'], $nb_p_images), 'nom_user' => $p['nom_user']];
+            $parent_preview = ['contenu' => htmlspecialchars(forum_preview_text($p['contenu'], $nb_p_images), ENT_QUOTES, 'UTF-8'), 'nom_user' => $p['nom_user']];
         }
     }
 
@@ -414,7 +414,7 @@ if (isset($_GET['poll']) && $_GET['poll'] === '1' && isset($_GET['last_message_i
 
     $out[] = [
         'message_id'     => (int) $msg['message_id'],
-        'contenu'        => $msg['contenu'],
+        'contenu'        => htmlspecialchars($msg['contenu'], ENT_QUOTES, 'UTF-8'),
         'nom_user'       => $msg['nom_user'],
         'timestamp'      => strtotime($msg['date_message']),
         'date_formatted' => date('d/m/Y à H:i', strtotime($msg['date_message'])),
@@ -1105,12 +1105,12 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
       let parentHtml = '';
       if (message.parent_preview) {
           const prev = message.parent_preview;
-          const previewText = truncateWords(prev.contenu);
+          const previewText = truncateWords(prev.contenu); // déjà échappé côté serveur
           parentHtml = `
           <div class="bubble-reply-preview-outer">
               <div class="bubble-reply-preview-inner">
                   <span class="reply-preview-author">${escapeHtml(prev.nom_user)}</span>
-                  <span class="reply-preview-text">${escapeHtml(previewText)}</span>
+                  <span class="reply-preview-text">${previewText}</span>
               </div>
           </div>`;
       }
@@ -1136,7 +1136,7 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
       }
 
       const contentHtml = message.contenu
-          ? `<div class="bubble-content">${linkify(escapeHtml(message.contenu))}</div>`
+          ? `<div class="bubble-content">${linkify(message.contenu)}</div>` // déjà échappé côté serveur
           : '';
 
       const wrapper = document.createElement('div');
