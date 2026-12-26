@@ -123,7 +123,7 @@ unset($_SESSION['error_login']);
   <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-  <audio id="player" autoplay loop> <source src="https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/Nintendo%20DSi%20Shop%20Theme%20(High%20Quality%2C%202019%20Remastered).mp3" type="audio/mpeg"> </audio>
+  <audio id="player" autoplay loop> <source src="https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/NintendoDSiShopTheme.mp3" type="audio/mpeg"> </audio>
   <?php include "slider_son.php"; ?>
   <?php include 'vanta_freeze.php'; ?>
 <div class="page-wrapper">
