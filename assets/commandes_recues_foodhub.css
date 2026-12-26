@@ -1,0 +1,350 @@
+/* commandes_recues_foodhub.css : style FoodHub de commandes_recues.php */
+.commandes-recues {
+  max-width: 1050px;
+  margin: 60px auto;
+  box-shadow: none; /* pas de cadre autour de la page, seulement autour de la fenêtre */
+}
+
+.commandes-recues [hidden] { display: none !important; }
+
+.commandes-recues h2 {
+  text-align: center;
+  text-shadow: 2px 2px 4px rgba(255, 107, 107, 0.3);
+}
+
+/* Filtres de menu.php */
+.menu-filters {
+  display: flex;
+  justify-content: center;
+  gap: 0.8rem;
+  margin-bottom: 1.8rem;
+}
+
+.filter-btn {
+  padding: 0.7rem 1.4rem;
+  border-radius: 25px;
+  border: 2px solid rgba(255, 107, 107, 0.3);
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(10px);
+  color: #333;
+  font-weight: 600;
+}
+
+.filter-btn:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 107, 107, 0.2);
+  border-color: #ff6b6b;
+  color: #333;
+}
+
+.filter-btn.active {
+  background: linear-gradient(135deg, #ff6b6b, #ff8c42);
+  border-color: #ff6b6b;
+  color: #fff;
+  box-shadow: 0 4px 15px rgba(255, 107, 107, 0.4);
+}
+
+/* Une seule fenêtre : la liste à gauche, la commande choisie à droite */
+.fenetre {
+  display: flex;
+  gap: 1.2rem;
+  padding: 1.2rem;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 1.5rem;
+  background: rgba(255, 255, 255, 0.3);
+  backdrop-filter: blur(15px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+.fenetre-vide {
+  justify-content: center;
+  padding: 4rem 1.5rem;
+  font-size: 1.3rem;
+}
+
+.liste {
+  position: relative;
+  flex: 0 0 290px;
+}
+
+/* En absolu : la hauteur suit la commande affichée, une longue liste défile à l'intérieur */
+.liste-defile {
+  position: absolute;
+  inset: 0;
+  /* marge pour ne pas couper la carte qui se soulève au survol */
+  padding: 4px 8px 4px 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 107, 107, 0.6) transparent;
+}
+
+/* Cartes en verre, comme les dernières commandes de home.php */
+.ligne {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.2rem 0.8rem;
+  width: 100%;
+  margin: 0 0 0.7rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.4);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+  color: #333;
+  text-align: left;
+}
+
+.ligne:last-child { margin-bottom: 0; }
+
+.ligne:hover {
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+  transform: translateY(-3px);
+}
+
+.ligne-numero { color: #e15757; }
+
+.ligne.choisie {
+  border-color: transparent;
+  background: linear-gradient(135deg, #f45b5b, #f58a3c);
+  box-shadow: 0 6px 16px rgba(255, 107, 107, 0.45);
+  color: #fff;
+}
+
+.ligne.choisie .ligne-numero { color: #fff; }
+
+.ligne-nom {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.ligne-numero {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.ligne-statut { font-size: 0.95rem; }
+
+.ecran {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 1.3rem 1.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 1.1rem;
+  background: rgba(255, 255, 255, 0.4);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.1);
+  overflow-wrap: anywhere;
+  animation: ecranArrive 0.25s ease;
+}
+
+/* Laisse dépasser la commande suivante pour montrer que la liste défile */
+.fenetre-haute .ecran { min-height: 510px; }
+
+@keyframes ecranArrive {
+  from { opacity: 0; transform: translateX(12px); }
+}
+
+/* Avancement de la commande */
+.etapes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  margin-top: 1.4rem;
+}
+
+.etapes span {
+  padding-top: 0.5rem;
+  color: #555;
+  font-size: 0.95rem;
+}
+
+.etapes span::before {
+  content: "";
+  display: block;
+  height: 8px;
+  margin-bottom: 0.5rem;
+  border-radius: 6px;
+  background: rgba(255, 107, 107, 0.2);
+}
+
+.etapes .faite::before { background: linear-gradient(135deg, #ff6b6b, #ffc342); }
+
+.etapes .actuelle {
+  color: #c93a32;
+  font-weight: 700;
+}
+
+.etape-annulee {
+  margin: 1.2rem 0 0;
+  color: #a10000;
+  font-weight: 700;
+}
+
+.ecran-tete,
+.ecran-pied {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.2rem;
+}
+
+.ecran-tete {
+  padding-bottom: 0.8rem;
+  border-bottom: 2px solid rgba(255, 107, 107, 0.3);
+}
+
+.ecran-tete h3 {
+  margin: 0;
+  font-size: 1.9rem;
+  color: #ff6b6b;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.ecran-date { margin-left: auto; }
+
+.ecran-corps {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+/* Liste des plats : même présentation que les dernières commandes de home.php */
+.ecran-plats {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.6rem 1.4rem;
+  border-left: 4px solid #ff6b6b;
+  border-radius: 0.8rem;
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.ecran-client {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2rem;
+}
+
+.ecran-client { font-size: 1.1rem; }
+.ecran-client p { margin: 0.35rem 0; }
+.ecran-partage { margin: 0 0 1.5rem; }
+
+.ecran-pied {
+  justify-content: space-between;
+  padding-top: 1rem;
+  border-top: 2px solid rgba(255, 107, 107, 0.2);
+}
+
+.article-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.7rem;
+  padding: 0.6rem 0;
+  font-size: 1.25rem;
+}
+
+.article-quantite {
+  min-width: 2.2rem;
+  font-weight: 700;
+  color: #e8483f;
+}
+
+.article-nom { font-weight: 600; }
+
+.article-resto {
+  color: #555;
+  font-size: 1rem;
+  font-style: italic;
+}
+
+.prix {
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: #e15757;
+}
+
+.prix small { font-size: 0.95rem; }
+
+/* Bouton de home.php : dégradé corail et jaune, reflet qui passe au survol */
+.btn-statut {
+  min-width: 45%;
+  margin: 0;
+  padding: 1rem 1.8rem;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ff6b6b, #ffc342);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  font-size: 1.1rem;
+  text-shadow: 0 1px 3px rgba(150, 50, 0, 0.6);
+  transition: all 0.35s ease;
+}
+
+.btn-statut::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.25);
+  transition: all 0.4s ease;
+}
+
+.btn-statut:hover::after { left: 0; }
+
+.btn-statut:hover {
+  background: linear-gradient(135deg, #ff8c42, #ff6b6b);
+  color: #fff;
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 12px 25px rgba(0, 0, 0, 0.25);
+}
+
+.btn-statut:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.retour { text-align: center; }
+
+/* Lien retour de restaurants.css */
+.retour a {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(10px);
+  color: #c93a32;
+  font-weight: 600;
+}
+
+.retour a:hover {
+  background: rgba(255, 255, 255, 0.65);
+  transform: scale(1.05);
+}
+
+@media (max-width: 760px) {
+  .commandes-recues { padding: 14px; }
+  .fenetre { flex-direction: column; }
+  .liste { flex: none; }
+  .liste-defile { position: relative; max-height: 270px; }
+  .ecran, .fenetre-haute .ecran { min-height: 0; padding: 1.1rem; }
+  .fenetre { gap: 0.9rem; padding: 0.8rem; }
+  .etapes span { font-size: 0.72rem; }
+  .ecran-date { margin-left: 0; }
+  .btn-statut { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ecran { animation: none; }
+}
