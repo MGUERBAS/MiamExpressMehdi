@@ -1,0 +1,347 @@
+/* commandes_recues_eshop.css : style eShop de commandes_recues.php */
+.commandes-recues {
+  max-width: 1050px;
+  margin: 60px auto;
+  box-shadow: none; /* pas de cadre autour de la page, seulement autour de la fenêtre */
+}
+
+.commandes-recues [hidden] { display: none !important; }
+
+.commandes-recues h2 {
+  text-align: center;
+  text-shadow: 2px 2px 4px rgba(255, 107, 107, 0.3);
+}
+
+/* Filtres de menu.php */
+.menu-filters {
+  display: flex;
+  justify-content: center;
+  gap: 0.8rem;
+  margin-bottom: 1.8rem;
+}
+
+.filter-btn {
+  padding: 0.7rem 1.4rem;
+  border-radius: 25px;
+  border: 2px solid rgba(255, 107, 107, 0.3);
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(10px);
+  color: #333;
+  font-weight: 600;
+}
+
+.filter-btn:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 107, 107, 0.2);
+  border-color: #ff6b6b;
+  color: #333;
+}
+
+.filter-btn.active {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.14) 48%, rgba(255, 255, 255, 0) 50%), linear-gradient(180deg, #ff9a3d, #f4563f);
+  border-color: #ff6b6b;
+  color: #fff;
+  box-shadow: 0 4px 15px rgba(255, 107, 107, 0.4);
+}
+
+/* Une seule fenêtre : la liste à gauche, la commande choisie à droite */
+.fenetre {
+  display: flex;
+  overflow: hidden;
+  border: 5px solid #fff;
+  border-radius: 2rem;
+  /* Fines rayures en diagonale, comme un fond d'eShop */
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 140, 66, 0.07) 0 8px, transparent 8px 16px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 233, 224, 0.78));
+  backdrop-filter: blur(18px);
+  box-shadow: 0 0 0 1px rgba(200, 80, 50, 0.25), 0 14px 34px rgba(120, 40, 60, 0.3);
+}
+
+.fenetre-vide {
+  justify-content: center;
+  padding: 4rem 1.5rem;
+  font-size: 1.3rem;
+}
+
+.liste {
+  position: relative;
+  flex: 0 0 290px;
+  background: linear-gradient(180deg, #f4563f, #ff9a3d);
+  box-shadow: inset -8px 0 14px -8px rgba(140, 30, 0, 0.45);
+}
+
+/* En absolu : la hauteur suit la commande affichée, une longue liste défile à l'intérieur */
+.liste-defile {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 0.8rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.6) transparent;
+}
+
+/* Cartes brillantes */
+.ligne {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 0.8rem;
+  width: 100%;
+  margin: 0 0 0.6rem;
+  padding: 0.65rem 1rem;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-radius: 1rem;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.14) 49%, rgba(150, 30, 0, 0.1) 51%, rgba(150, 30, 0, 0.04) 100%);
+  box-shadow: 0 2px 5px rgba(130, 30, 0, 0.3);
+  color: #fff;
+  text-align: left;
+  text-shadow: 0 1px 2px rgba(130, 30, 0, 0.55);
+}
+
+.ligne:last-child { margin-bottom: 0; }
+
+.ligne:hover {
+  border-color: #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.26) 49%, rgba(255, 255, 255, 0.12) 51%, rgba(255, 255, 255, 0.18) 100%);
+  transform: none;
+}
+
+/* Carte choisie : contour jaune qui pulse, comme un curseur de console */
+.ligne.choisie {
+  border-color: #fff;
+  background: linear-gradient(180deg, #fff 0%, #fff6ef 49%, #ffe8d8 51%, #fff3ea 100%);
+  color: #c93a32;
+  text-shadow: none;
+  animation: curseur 1.6s ease-in-out infinite;
+}
+
+@keyframes curseur {
+  0%, 100% { box-shadow: 0 0 0 3px #ffd84d, 0 0 6px rgba(255, 216, 77, 0.5); }
+  50% { box-shadow: 0 0 0 4px #ffe88a, 0 0 16px rgba(255, 232, 138, 0.95); }
+}
+
+.ligne-nom {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.ligne-numero {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.ligne-statut { font-size: 0.95rem; }
+
+.ecran {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 1.5rem 1.8rem;
+  overflow-wrap: anywhere;
+  animation: ecranArrive 0.25s ease;
+}
+
+/* Laisse dépasser la commande suivante pour montrer que la liste défile */
+.fenetre-haute .ecran { min-height: 510px; }
+
+@keyframes ecranArrive {
+  from { opacity: 0; transform: translateX(12px); }
+}
+
+/* Avancement de la commande */
+.etapes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  margin-top: 1.4rem;
+}
+
+.etapes span {
+  color: #666;
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.etapes span::before {
+  content: "";
+  display: block;
+  height: 14px;
+  margin-bottom: 0.4rem;
+  border: 2px solid #fff;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #d9cdc8, #f3ebe7);
+  box-shadow: 0 1px 3px rgba(120, 40, 20, 0.35);
+}
+
+.etapes .faite::before { background: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.14) 48%, rgba(255, 255, 255, 0) 50%), linear-gradient(180deg, #ff9a3d, #f4563f); }
+
+.etapes .actuelle {
+  color: #c93a32;
+  font-weight: 700;
+}
+
+.etape-annulee {
+  margin: 1.2rem 0 0;
+  color: #a10000;
+  font-weight: 700;
+}
+
+.ecran-tete,
+.ecran-pied {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.2rem;
+}
+
+/* Bandeau brillant collé en haut de la commande */
+.ecran-tete {
+  margin: -1.5rem -1.8rem 0;
+  padding: 0.75rem 1.8rem;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.14) 48%, rgba(255, 255, 255, 0) 50%), linear-gradient(180deg, #ff9a3d, #f4563f);
+  box-shadow: 0 3px 8px rgba(140, 40, 0, 0.3);
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(130, 30, 0, 0.7);
+}
+
+.ecran-tete h3 {
+  margin: 0;
+  font-size: 1.9rem;
+  color: #fff;
+}
+
+.ecran-date { margin-left: auto; }
+
+.ecran-corps {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+/* Liste des plats : même présentation que les dernières commandes de home.php */
+.ecran-plats {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.6rem 1.4rem;
+  border: 2px solid #fff;
+  border-left: 6px solid #ff6b6b;
+  border-radius: 1rem;
+  background: linear-gradient(180deg, #fff, rgba(255, 246, 240, 0.85));
+  box-shadow: 0 2px 7px rgba(120, 40, 20, 0.22);
+}
+
+.ecran-client {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2rem;
+}
+
+.ecran-client { font-size: 1.1rem; }
+.ecran-client p { margin: 0.35rem 0; }
+.ecran-partage { margin: 0 0 1.5rem; }
+
+.ecran-pied { justify-content: space-between; }
+
+.article-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.7rem;
+  padding: 0.6rem 0;
+  font-size: 1.25rem;
+}
+
+.article-item + .article-item { border-top: 2px dotted rgba(244, 86, 63, 0.3); }
+
+.article-quantite {
+  min-width: 2.2rem;
+  font-weight: 700;
+  color: #e8483f;
+}
+
+.article-nom { font-weight: 600; }
+
+.article-resto {
+  color: #555;
+  font-size: 1rem;
+  font-style: italic;
+}
+
+.prix {
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: #c93a32;
+}
+
+.prix small { font-size: 0.95rem; }
+
+/* Gros bouton brillant, comme ceux de index.php */
+.btn-statut {
+  min-width: 45%;
+  padding: 1.1rem 1.4rem;
+  overflow: hidden;
+  border: 3px solid #fff;
+  border-radius: 30px;
+  background: linear-gradient(180deg, #ff9a3d, #f4563f);
+  box-shadow: 0 5px 0 #c9402c, 0 9px 16px rgba(140, 40, 0, 0.4);
+  font-size: 1.15rem;
+  text-shadow: 0 1px 3px rgba(150, 30, 0, 0.55);
+}
+
+.btn-statut::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  height: 48%;
+  border-radius: 26px 26px 0 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.08));
+}
+
+.btn-statut:hover {
+  background: linear-gradient(180deg, #ffab55, #ff6349);
+  transform: none;
+}
+
+/* Le bouton s'enfonce quand on appuie */
+.btn-statut:active {
+  box-shadow: 0 1px 0 #c9402c, 0 3px 6px rgba(140, 40, 0, 0.4);
+  transform: translateY(4px);
+}
+
+.btn-statut:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.retour { text-align: center; }
+
+@media (max-width: 760px) {
+  .commandes-recues { padding: 14px; }
+  .fenetre { flex-direction: column; }
+  .liste { flex: none; }
+  .liste-defile { position: relative; max-height: 270px; }
+  .ecran, .fenetre-haute .ecran { min-height: 0; padding: 1.2rem; }
+  .ecran-tete { margin: -1.2rem -1.2rem 0; padding: 0.7rem 1.2rem; }
+  .etapes span { font-size: 0.72rem; }
+  .ecran-date { margin-left: 0; }
+  .btn-statut { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ecran, .ligne.choisie { animation: none; }
+  .ligne.choisie { box-shadow: 0 0 0 3px #ffd84d; }
+}
