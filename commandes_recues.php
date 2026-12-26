@@ -4,7 +4,14 @@ session_start();
 require_once 'db/config.php';
 require_once __DIR__ . '/csrf_helper.php';
 
+// Changement d'onglet en AJAX : seul le contenu de la fenêtre est renvoyé
+$ajax = isset($_GET['ajax']);
+
 if (!isset($_SESSION['user_id'])) {
+    if ($ajax) {
+        http_response_code(401); // le JS renvoie alors vers la page de connexion
+        exit;
+    }
     header('Location: login.php');
     exit;
 }
@@ -15,6 +22,10 @@ $stmt = $conn->prepare("SELECT type_compte FROM users WHERE user_id = ?");
 $stmt->execute([$uid]);
 $user = $stmt->fetch();
 if (!$user || $user['type_compte'] !== 'proprietaire') {
+    if ($ajax) {
+        http_response_code(403);
+        exit;
+    }
     header('Location: profile.php');
     exit;
 }
@@ -107,43 +118,15 @@ $actions_labels = [
 
 // Étapes affichées dans la barre de progression
 $etapes = ['en_attente', 'en_preparation', 'en_livraison', 'livree'];
+
+// Contenu de la fenêtre : affiché dans la page, ou renvoyé seul en AJAX
+ob_start();
 ?>
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <link rel="icon" type="image/x-icon" href="FoodHubLogo.ico">
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Commandes reçues - FoodHub</title>
-  <link rel="stylesheet" href="assets/style.css">
-  <?php include 'sidebar.php'; ?>
-  <link rel="stylesheet" href="assets/commandes_recues_<?= $style_commandes ?>.css">
-</head>
-<body>
-  <audio id="player" autoplay loop> <source src="https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/January 2015 - Nintendo eShop Music.mp3" type="audio/mpeg"> </audio>
-  <?php include "slider_son.php"; ?>
-  <style>
-    #volume-slider { background: linear-gradient(135deg, #f55858ff, #f4a8a8ff); }
-    #volume-button { background: linear-gradient(135deg, #f55858ff, #f7a6a6ff); }
-  </style>
-
-<main class="container commandes-recues">
-  <h2>Commandes reçues 🧾</h2>
-
-  <div class="menu-filters">
-    <a href="commandes_recues.php" class="filter-btn <?= $vue === 'en_cours' ? 'active' : '' ?>">En cours</a>
-    <a href="commandes_recues.php?vue=terminees" class="filter-btn <?= $vue === 'terminees' ? 'active' : '' ?>">Terminées</a>
-  </div>
-
-  <div class="error" id="erreur-statut" style="display:none;"></div>
-
   <?php if (empty($commandes)): ?>
-    <div class="fenetre fenetre-vide"><?= $vue === 'terminees' ? 'Aucune commande terminée.' : 'Aucune commande en cours 🍃' ?></div>
+    <p class="fenetre-vide"><?= $vue === 'terminees' ? 'Aucune commande terminée.' : 'Aucune commande en cours 🍃' ?></p>
   <?php else: ?>
 
-  <div class="fenetre <?= count($commandes) > 5 ? 'fenetre-haute' : '' ?>">
-  <!-- Liste des commandes à gauche (inutile s'il n'y en a qu'une) -->
-  <?php if (count($commandes) > 1): ?>
+  <!-- Liste des commandes à gauche -->
   <div class="liste"><div class="liste-defile" id="liste">
     <?php foreach ($commandes as $i => $c): ?>
       <button type="button" class="ligne <?= $i === 0 ? 'choisie' : '' ?>" data-commande-id="<?= (int)$c['commande_id'] ?>">
@@ -153,7 +136,6 @@ $etapes = ['en_attente', 'en_preparation', 'en_livraison', 'livree'];
       </button>
     <?php endforeach; ?>
   </div></div>
-  <?php endif; ?>
 
   <!-- Commande choisie à droite -->
   <?php foreach ($commandes as $i => $c): ?>
@@ -210,9 +192,50 @@ $etapes = ['en_attente', 'en_preparation', 'en_livraison', 'livree'];
       </div>
     </section>
   <?php endforeach; ?>
-
-  </div>
   <?php endif; ?>
+<?php
+$contenu_fenetre = ob_get_clean();
+
+if ($ajax) {
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo $contenu_fenetre;
+    exit;
+}
+?>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <link rel="icon" type="image/x-icon" href="FoodHubLogo.ico">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Commandes reçues - FoodHub</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <?php include 'sidebar.php'; ?>
+  <link rel="stylesheet" href="assets/commandes_recues_<?= $style_commandes ?>.css">
+</head>
+<body>
+  <audio id="player" autoplay loop> <source src="https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/January 2015 - Nintendo eShop Music.mp3" type="audio/mpeg"> </audio>
+  <?php include "slider_son.php"; ?>
+  <style>
+    #volume-slider { background: linear-gradient(135deg, #f55858ff, #f4a8a8ff); }
+    #volume-button { background: linear-gradient(135deg, #f55858ff, #f7a6a6ff); }
+  </style>
+
+<main class="container commandes-recues">
+  <h2>Commandes reçues 🧾</h2>
+
+  <div class="menu-filters">
+    <a href="commandes_recues.php" data-vue="en_cours" class="filter-btn <?= $vue === 'en_cours' ? 'active' : '' ?>">En cours</a>
+    <a href="commandes_recues.php?vue=terminees" data-vue="terminees" class="filter-btn <?= $vue === 'terminees' ? 'active' : '' ?>">Terminées</a>
+  </div>
+
+  <div class="error" id="erreur-statut" style="display:none;"></div>
+
+  <!-- Taille fixe : seul le contenu change -->
+  <div class="fenetre" id="fenetre">
+<?= $contenu_fenetre ?>
+  </div>
 
   <p class="retour"><a href="profile_proprio.php">⬅ Retour au profil</a></p>
 </main>
@@ -227,53 +250,109 @@ document.addEventListener('DOMContentLoaded', () => {
     erreur.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  // ── Liste : cliquer sur une commande l'affiche à droite ──
-  const liste = document.getElementById('liste');
-  const lignes = [...document.querySelectorAll('.ligne')];
+  const fenetre = document.getElementById('fenetre');
+  const onglets = document.querySelectorAll('.filter-btn');
+  let vue = <?= json_encode($vue) ?>;
+  let derniereDemande = 0;
 
+  const adresse = (v) => 'commandes_recues.php' + (v === 'terminees' ? '?vue=terminees' : '');
+
+  // ── Affiche une commande de la liste ──
   function choisir(ligne) {
-    lignes.forEach(l => l.classList.toggle('choisie', l === ligne));
-    document.querySelectorAll('section.ecran').forEach(e => {
+    fenetre.querySelectorAll('.ligne').forEach(l => l.classList.toggle('choisie', l === ligne));
+    fenetre.querySelectorAll('section.ecran').forEach(e => {
       e.hidden = e.id !== 'ecran-' + ligne.dataset.commandeId;
     });
     // Gardé dans l'adresse pour retrouver la même commande après un rechargement
-    history.replaceState(null, '', '#' + ligne.dataset.commandeId);
+    history.replaceState(null, '', adresse(vue) + '#' + ligne.dataset.commandeId);
   }
 
-  if (lignes.length) {
-    const voulue = lignes.find(l => '#' + l.dataset.commandeId === location.hash) || lignes[0];
-    choisir(voulue);
-    liste.scrollTop = voulue.offsetTop - liste.clientHeight / 2 + voulue.offsetHeight / 2;
-    lignes.forEach(l => l.addEventListener('click', () => choisir(l)));
+  // Sélectionne la commande demandée, ou la première si elle n'est pas dans la liste
+  function selectionner(commandeId) {
+    const lignes = [...fenetre.querySelectorAll('.ligne')];
+    if (!lignes.length) return;
+    const ligne = lignes.find(l => l.dataset.commandeId === commandeId) || lignes[0];
+    choisir(ligne);
+    const liste = document.getElementById('liste');
+    liste.scrollTop = ligne.offsetTop - liste.clientHeight / 2 + ligne.offsetHeight / 2;
   }
 
-  document.querySelectorAll('.btn-statut').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const texteOriginal = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = 'Mise à jour…';
-      erreur.style.display = 'none';
-
-      try {
-        const csrfEl = document.querySelector('input[name="csrf_token"]');
-        const fd = new FormData();
-        fd.append('commande_id', btn.dataset.commandeId);
-        if (csrfEl) fd.append('csrf_token', csrfEl.value);
-
-        const resp = await fetch('update_order_status.php', { method: 'POST', body: fd });
-        const data = await resp.json();
-        if (data.success) {
-          location.reload();
-          return;
-        }
-        afficherErreur(data.message || 'Impossible de changer le statut.');
-      } catch (err) {
-        afficherErreur('Erreur de connexion.');
+  // ── Charge un onglet en AJAX, sans recharger la page ──
+  async function charger(nouvelleVue, commandeId = '', historique = false) {
+    const demande = ++derniereDemande;
+    fenetre.classList.add('chargement');
+    try {
+      const url = adresse(nouvelleVue);
+      const resp = await fetch(url + (url.includes('?') ? '&' : '?') + 'ajax=1');
+      if (resp.status === 401) {
+        location.href = 'login.php';
+        return;
       }
-      btn.disabled = false;
-      btn.textContent = texteOriginal;
-    });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const html = await resp.text();
+      if (demande !== derniereDemande) return; // un autre onglet a été demandé entre-temps
+
+      vue = nouvelleVue;
+      if (historique) history.pushState(null, '', url);
+      fenetre.innerHTML = html;
+      onglets.forEach(o => o.classList.toggle('active', o.dataset.vue === vue));
+      erreur.style.display = 'none';
+      selectionner(commandeId);
+    } catch (err) {
+      if (demande === derniereDemande) afficherErreur('Impossible de charger les commandes. Réessaie.');
+    } finally {
+      if (demande === derniereDemande) fenetre.classList.remove('chargement');
+    }
+  }
+
+  onglets.forEach(o => o.addEventListener('click', (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return; // laisse ouvrir dans un nouvel onglet
+    e.preventDefault();
+    charger(o.dataset.vue, '', o.dataset.vue !== vue);
+  }));
+
+  // Boutons précédent / suivant du navigateur
+  window.addEventListener('popstate', () => {
+    const v = new URLSearchParams(location.search).get('vue') === 'terminees' ? 'terminees' : 'en_cours';
+    charger(v, location.hash.slice(1));
   });
+
+  // ── Bouton qui fait passer au statut suivant ──
+  async function avancer(btn) {
+    const texteOriginal = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Mise à jour…';
+    erreur.style.display = 'none';
+
+    try {
+      const csrfEl = document.querySelector('input[name="csrf_token"]');
+      const fd = new FormData();
+      fd.append('commande_id', btn.dataset.commandeId);
+      if (csrfEl) fd.append('csrf_token', csrfEl.value);
+
+      const resp = await fetch('update_order_status.php', { method: 'POST', body: fd });
+      const data = await resp.json();
+      if (data.success) {
+        await charger(vue, btn.dataset.commandeId);
+        return;
+      }
+      afficherErreur(data.message || 'Impossible de changer le statut.');
+    } catch (err) {
+      afficherErreur('Erreur de connexion.');
+    }
+    btn.disabled = false;
+    btn.textContent = texteOriginal;
+  }
+
+  // Un seul écouteur : il marche aussi pour le contenu chargé en AJAX
+  fenetre.addEventListener('click', (e) => {
+    const ligne = e.target.closest('.ligne');
+    if (ligne) return choisir(ligne);
+    const btn = e.target.closest('.btn-statut');
+    if (btn) avancer(btn);
+  });
+
+  selectionner(location.hash.slice(1));
 });
 </script>
 
