@@ -556,7 +556,8 @@ CREATE TABLE `user_preferences` (
   `reduire_animations` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1 = désactiver Vanta animé',
   `profil_prive` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1 = profil public masqué aux autres',
   `zoom_affichage` int(3) NOT NULL DEFAULT 100 COMMENT 'Niveau de zoom du site en % (80-150)',
-  `style_sidebar` enum('classique','grille') NOT NULL DEFAULT 'classique' COMMENT 'Style du menu (sidebar classique ou grille d''icônes)'
+  `style_sidebar` enum('classique','grille') NOT NULL DEFAULT 'classique' COMMENT 'Style du menu (sidebar classique ou grille d''icônes)',
+  `style_commandes` enum('foodhub','eshop') NOT NULL DEFAULT 'foodhub' COMMENT 'Style de la page des commandes reçues (propriétaires)'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 --
