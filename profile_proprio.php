@@ -384,7 +384,10 @@ if ($row_pending && !$user['email_fictif']) $pending_email = $row_pending['new_e
 
   <hr>
   <h3>Mes restaurants</h3>
-  <a href="statistiques_vendeur.php" class="btn-stat" style="margin-top:20px;">📊 Voir les statistiques</a>
+  <div style="display:flex;gap:15px;justify-content:center;flex-wrap:wrap;margin-top:20px;">
+    <a href="commandes_recues.php" class="btn-stat" style="margin:0;">🧾 Voir/Gérer les commandes</a>
+    <a href="statistiques_vendeur.php" class="btn-stat" style="margin:0;">📊 Voir les statistiques</a>
+  </div>
   <?php if (count($restaurants) > 0): ?>
     <div class="restaurant-cards">
       <?php foreach($restaurants as $r): ?>
