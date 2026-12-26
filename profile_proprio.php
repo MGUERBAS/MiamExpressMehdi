@@ -157,6 +157,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($nom === '') $errors[] = "Nom requis.";
         if (mb_strlen($nom) > 45) $errors[] = "Le nom ne doit pas dépasser 45 caractères.";
         if (preg_match('~https?://|www\.|[a-z0-9-]+\.(cc|com|net|ru|top|xyz|io)\b~i', $nom)) $errors[] = "Le nom ne peut pas contenir de lien.";
+        if (preg_match('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $nom)) $errors[] = "Le nom ne peut pas contenir de caractères de contrôle Unicode.";
         
         if (mb_strlen($tel) > 20 || mb_strlen($adresse) > 255) $errors[] = "Téléphone ou adresse trop long.";
         if (mb_strlen($description) > 1000) $errors[] = "La description ne doit pas dépasser 1000 caractères.";
