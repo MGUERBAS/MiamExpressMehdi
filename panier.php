@@ -673,16 +673,34 @@ let recalculEnCours = null;
 let validationEnCours = false;
 let soumissionDirecte = false;
 
+const abortControllersParPanier = {};
+
 async function updateQuantite(panierId, quantite) {
+  // Annule la requête précédente pour CE panier_id si elle est encore en vol,
+  // pour éviter qu'une réponse "en retard" écrase une valeur plus récente.
+  if (abortControllersParPanier[panierId]) {
+    abortControllersParPanier[panierId].abort();
+  }
+  const controller = new AbortController();
+  abortControllersParPanier[panierId] = controller;
+
   const csrfEl = document.querySelector('input[name="csrf_token"]');
   const csrfVal = csrfEl ? encodeURIComponent(csrfEl.value) : '';
   const bodyStr = `panier_id=${encodeURIComponent(panierId)}&quantite=${encodeURIComponent(quantite)}` + (csrfVal ? `&csrf_token=${csrfVal}` : '');
-  const response = await fetch('update_panier.php', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: bodyStr
-  });
-  if (!response.ok) throw new Error('Erreur mise à jour panier');
+  try {
+    const response = await fetch('update_panier.php', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: bodyStr,
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error('Erreur mise à jour panier');
+  } catch (err) {
+    if (err.name === 'AbortError') return; // requête remplacée par une plus récente, on l'ignore
+    throw err;
+  } finally {
+    if (abortControllersParPanier[panierId] === controller) delete abortControllersParPanier[panierId];
+  }
 }
 
 function appliquerRecalcul(data) {
@@ -768,8 +786,10 @@ async function preparerValidationCommande() {
   return recalculerPanier();
 }
 
+const debounceTimersParPanier = {};
+
 document.querySelectorAll('.qty-input').forEach(input => {
-  input.addEventListener('change', async (e) => {
+  input.addEventListener('change', (e) => {
     const newQty = parseInt(e.target.value, 10);
     if (isNaN(newQty) || newQty < 1) {
       e.target.value = 1;
@@ -779,14 +799,19 @@ document.querySelectorAll('.qty-input').forEach(input => {
     const panierId = e.target.dataset.panierId;
     e.target.style.opacity = '0.5';
 
-    try {
-      await updateQuantite(panierId, newQty);
-      await recalculerPanier();
-      e.target.style.opacity = '1';
-    } catch (err) {
-      showMessage('Erreur lors de la mise à jour', 'error');
-      e.target.style.opacity = '1';
-    }
+    // Debounce : si l'utilisateur change vite (spam des flèches), on n'envoie
+    // que la dernière valeur, 300ms après le dernier changement.
+    if (debounceTimersParPanier[panierId]) clearTimeout(debounceTimersParPanier[panierId]);
+    debounceTimersParPanier[panierId] = setTimeout(async () => {
+      try {
+        await updateQuantite(panierId, newQty);
+        await recalculerPanier();
+        e.target.style.opacity = '1';
+      } catch (err) {
+        showMessage('Erreur lors de la mise à jour', 'error');
+        e.target.style.opacity = '1';
+      }
+    }, 300);
   });
 });
 

@@ -3,6 +3,8 @@ session_start();
 require_once 'db/config.php';
 require_once __DIR__ . '/csrf_helper.php';
 
+header('Content-Type: application/json');
+
 if (!isset($_SESSION['user_id']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(403);
     exit;
