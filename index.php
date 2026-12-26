@@ -272,12 +272,14 @@ p .btn-contact:hover {
     // survol
     btn.addEventListener('mouseenter', () => {
       hoverSound.currentTime = 0;
+      hoverSound.volume = window.fhGetSfxVolumeFactor ? window.fhGetSfxVolumeFactor() : 1;
       hoverSound.play();
     });
 
     // click
     btn.addEventListener('click', () => {
       clickSound.currentTime = 0;
+      clickSound.volume = window.fhGetSfxVolumeFactor ? window.fhGetSfxVolumeFactor() : 1;
       clickSound.play();
     });
   });

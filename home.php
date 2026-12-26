@@ -2173,7 +2173,8 @@ function playNavigationSound() {
   //son
   try {
     const audio = new Audio('https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/00240 - WAV_240_GUESS_BANK_MEN.wav');
-    audio.volume = 0.3;
+    const sfxFactor = window.fhGetSfxVolumeFactor ? window.fhGetSfxVolumeFactor() : 1;
+    audio.volume = 0.3 * sfxFactor;
     audio.play().catch(() => {}); //ignorant erreurs si le son ne peut pas être joué
   } catch (e) {
     //ignore erreurs de son

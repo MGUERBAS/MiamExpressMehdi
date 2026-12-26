@@ -654,7 +654,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (btn.classList.contains('filter-btn') || btn.classList.contains('resto-pager-num') || btn.classList.contains('resto-pager-arrow')) {
         btn.addEventListener('mouseenter', () => {
           hoverSound.currentTime = 0;
-          hoverSound.volume = 0.6;
+          const sfxFactor = window.fhGetSfxVolumeFactor ? window.fhGetSfxVolumeFactor() : 1;
+          hoverSound.volume = 0.6 * sfxFactor;
           hoverSound.play().catch(() => {});
         });
       }
@@ -666,6 +667,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (btn.classList.contains('filter-btn') || btn.classList.contains('resto-pager-num') || btn.classList.contains('resto-pager-arrow')) {
         btn.addEventListener('click', () => {
           clickSound.currentTime = 0;
+          clickSound.volume = window.fhGetSfxVolumeFactor ? window.fhGetSfxVolumeFactor() : 1;
           clickSound.play().catch(() => {});
         });
       }

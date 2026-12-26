@@ -141,7 +141,8 @@ if (isset($_SESSION['user_id']) && isset($conn)) {
                     if (dernier_notif_id && nouveau_id > dernier_notif_id && data.nb_non_lues > 0) {
                         try {
                             const son = new Audio('https://raw.githubusercontent.com/HDSachaNewLive/foodhub-assets/main/confirm.wav');
-                            son.volume = 0.35;
+                            const sfxFactor = window.fhGetSfxVolumeFactor ? window.fhGetSfxVolumeFactor() : 1;
+                            son.volume = 0.35 * sfxFactor;
                             son.play().catch(() => { });
                         } catch (e) { }
                         badge.classList.remove('badge-pulse');

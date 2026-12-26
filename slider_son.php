@@ -6,6 +6,15 @@
 </div>
 <link rel="stylesheet" href="slider_son.css">
 <script>
+window.fhGetSfxVolumeFactor = function () {
+    try {
+        if (localStorage.getItem('foodhub_muted') === 'true') return 0;
+        const saved = localStorage.getItem('foodhub_volume');
+        return saved !== null ? parseFloat(saved) : 1;
+    } catch (e) {
+        return 1;
+    }
+};
 document.addEventListener("DOMContentLoaded", () => {
     const audio = document.getElementById("player", 'audio');
     const slider = document.getElementById("volume-slider");
