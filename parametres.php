@@ -268,7 +268,6 @@ $style_commandes_actuel = ($prefs['style_commandes'] ?? 'foodhub') === 'eshop' ?
                 <input type="radio" name="style_commandes" id="style_commandes_foodhub" value="foodhub"
                        <?= $style_commandes_actuel === 'foodhub' ? 'checked' : '' ?>>
                 <label for="style_commandes_foodhub" class="sidebar-style-card">
-                    <span class="sidebar-style-icon">🍔</span>
                     <span class="sidebar-style-label">FoodHub</span>
                     <span class="sidebar-style-desc">Cartes en verre et couleurs de l'accueil.</span>
                 </label>
@@ -276,7 +275,6 @@ $style_commandes_actuel = ($prefs['style_commandes'] ?? 'foodhub') === 'eshop' ?
                 <input type="radio" name="style_commandes" id="style_commandes_eshop" value="eshop"
                        <?= $style_commandes_actuel === 'eshop' ? 'checked' : '' ?>>
                 <label for="style_commandes_eshop" class="sidebar-style-card">
-                    <span class="sidebar-style-icon">🎮</span>
                     <span class="sidebar-style-label">eShop</span>
                     <span class="sidebar-style-desc">Cartes brillantes et boutons en relief, façon console.</span>
                 </label>
