@@ -541,6 +541,29 @@ h2{
   box-shadow: 0 2px 6px rgba(0,0,0,0.25);
 }
 
+.grid-menu-close-btn {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: none;
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  font-size: 1.1rem;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: all 0.25s ease;
+  animation: gridBtnBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.grid-menu-close-btn:hover {
+  background: rgba(255, 107, 107, 0.4);
+  transform: scale(1.08) rotate(90deg);
+}
+
 .grid-menu-brand {
   zoom: 0.95;
   position: fixed;
@@ -587,7 +610,7 @@ h2{
 
 .grid-menu-overlay.closing .grid-menu-btn,
 .grid-menu-overlay.closing .grid-menu-logout,
-.grid-menu-overlay.closing,
+.grid-menu-overlay.closing .grid-menu-close-btn,
 .grid-menu-overlay.closing .grid-menu-brand {
   animation: gridBtnOut 0.22s ease forwards;
 }
@@ -616,6 +639,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (sidebarStyle === 'grille') {
     // ── Mode grille d'icônes ──
     const overlay = document.getElementById('grid-menu-overlay');
+    const closeBtn = document.getElementById('grid-menu-close');
     if (!overlay) return;
 
     let ouvert = false;
@@ -646,6 +670,8 @@ document.addEventListener('DOMContentLoaded', function () {
       e.stopPropagation();
       ouvert ? fermerGrille() : ouvrirGrille();
     });
+
+    closeBtn?.addEventListener('click', fermerGrille);
 
     // Fermer en cliquant sur le fond flouté (mais pas sur un bouton)
     overlay.addEventListener('click', function (e) {
