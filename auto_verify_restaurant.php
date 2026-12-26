@@ -83,6 +83,9 @@ foreach ($pending as $resto) {
         } catch (PDOException $e) {
             error_log('[FoodHub] auto_verify: erreur accept #' . $rid . ' — ' . $e->getMessage());
         }
+    } elseif ($check['score'] < 20) {
+        // Score modéré (10-19) : on ne supprime pas, le restaurant reste en attente de la décision d'un administrateur
+        $results[] = ['restaurant_id' => $rid, 'nom' => $nom, 'action' => 'pending', 'score' => $check['score'], 'reason' => $check['reason']];
     } else {
         try {
             // L'alerte « à vérifier » de l'admin n'a plus lieu d'être : on la supprime (comportement d'origine)
