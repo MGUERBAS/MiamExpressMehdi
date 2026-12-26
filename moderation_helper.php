@@ -80,6 +80,47 @@ function fh_notifier_proprietaire(PDO $conn, ?int $proprio_id, string $message, 
 }
 
 /**
+ * Prévient chaque propriétaire concerné qu'une commande vient d'arriver (une seule notification
+ * par propriétaire, même s'il a plusieurs restaurants dans la commande).
+ * À appeler APRÈS le commit : ne bloque jamais la commande du client en cas d'erreur.
+ *
+ * @param PDO $conn
+ * @param int $commande_id  Commande à préparer (payée, ou payable à la livraison)
+ */
+function fh_notifier_nouvelle_commande(PDO $conn, int $commande_id): void
+{
+    try {
+        $stmt = $conn->prepare("
+            SELECT r.proprietaire_id, c.numero_utilisateur, u.nom_user,
+                   SUM(cp.quantite) AS nb_plats,
+                   SUM(cp.quantite * cp.prix_unitaire) AS sous_total,
+                   IF(COUNT(DISTINCT r.restaurant_id) = 1, MIN(r.restaurant_id), NULL) AS restaurant_id
+            FROM commandes c
+            JOIN users u ON u.user_id = c.user_id
+            JOIN commande_plats cp ON cp.commande_id = c.commande_id
+            JOIN plats p ON p.plat_id = cp.plat_id
+            JOIN restaurants r ON r.restaurant_id = p.restaurant_id
+            WHERE c.commande_id = ? AND r.proprietaire_id IS NOT NULL
+            GROUP BY r.proprietaire_id, c.numero_utilisateur, u.nom_user
+        ");
+        $stmt->execute([$commande_id]);
+
+        $ins = $conn->prepare("
+            INSERT INTO notifications (user_id, type, restaurant_id, avis_id, message)
+            VALUES (?, 'commande', ?, NULL, ?)
+        ");
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+            $nb = (int)$ligne['nb_plats'];
+            $message = 'Commande #' . (int)$ligne['numero_utilisateur'] . ' de ' . $ligne['nom_user'] . ' : '
+                . $nb . ' plat' . ($nb > 1 ? 's' : '') . ' à préparer (' . number_format($ligne['sous_total'], 2) . ' €).';
+            $ins->execute([(int)$ligne['proprietaire_id'], $ligne['restaurant_id'], mb_substr($message, 0, 255)]);
+        }
+    } catch (PDOException $e) {
+        error_log('[FoodHub] notification nouvelle commande : ' . $e->getMessage());
+    }
+}
+
+/**
  * Supprime un restaurant et tout ce qui en dépend : plats (et leurs entrées dans les paniers),
  * avis, votes, favoris, images des plats et des avis. Les notifications des utilisateurs sont
  * gardées (historique) mais détachées du restaurant et des avis supprimés.
