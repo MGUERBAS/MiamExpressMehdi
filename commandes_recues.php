@@ -45,7 +45,8 @@ $ordre_sql = $vue === 'terminees' ? 'DESC' : 'ASC';
 $stmt = $conn->prepare("
     SELECT c.commande_id, c.numero_utilisateur, c.date_commande, c.statut, c.mode_paiement,
            c.montant_total, c.montant_reduction, c.montant_solde_utilise,
-           u.nom_user, u.telephone, u.adresse_livraison,
+           u.nom_user, u.telephone,
+           COALESCE(c.adresse_livraison, u.adresse_livraison) AS adresse_livraison,
            SUM(cp.prix_unitaire * cp.quantite) AS sous_total_proprio
     FROM commandes c
     JOIN users u ON u.user_id = c.user_id
