@@ -51,6 +51,9 @@ $restaurant_ids = $restaurant_filtre !== null ? [$restaurant_filtre] : $tous_les
 // Pour chaque requête IN (sécurisé)
 $placeholders = implode(',', array_fill(0, count($restaurant_ids), '?'));
 
+// Commandes comptées partout : ni annulées, ni par carte en attente de paiement
+$commandes_valides = "c.statut != 'annulee' AND (c.mode_paiement = 'livraison' OR c.statut != 'en_attente')";
+
 /* 2️⃣ CA TOTAL - Corrigé pour prendre en compte les réductions et commandes annulées */
 // Calculer le CA pour chaque commande en tenant compte des réductions proportionnelles
 $stmt = $conn->prepare("
@@ -64,7 +67,7 @@ $stmt = $conn->prepare("
     JOIN commande_plats cp ON c.commande_id = cp.commande_id
     JOIN plats p ON cp.plat_id = p.plat_id
     WHERE p.restaurant_id IN ($placeholders)
-      AND c.statut != 'annulee'
+      AND $commandes_valides
     GROUP BY c.commande_id
 ");
 $stmt->execute($restaurant_ids);
@@ -103,7 +106,7 @@ $stmt = $conn->prepare("
     JOIN commande_plats cp ON c.commande_id = cp.commande_id
     JOIN plats p ON cp.plat_id = p.plat_id
     WHERE p.restaurant_id IN ($placeholders)
-      AND c.statut != 'annulee'
+      AND $commandes_valides
     GROUP BY c.commande_id
 ");
 $stmt->execute($restaurant_ids);
@@ -119,7 +122,7 @@ $stmt = $conn->prepare("
     JOIN restaurants r ON pl.restaurant_id = r.restaurant_id
     JOIN commandes c ON cp.commande_id = c.commande_id
     WHERE r.restaurant_id IN ($placeholders)
-      AND c.statut != 'annulee'
+      AND $commandes_valides
     GROUP BY cp.plat_id
     ORDER BY total_qte DESC
     LIMIT 1
@@ -135,7 +138,7 @@ $stmt = $conn->prepare("
     JOIN restaurants r ON pl.restaurant_id = r.restaurant_id
     JOIN commandes c ON cp.commande_id = c.commande_id
     WHERE r.restaurant_id IN ($placeholders)
-      AND c.statut != 'annulee'
+      AND $commandes_valides
     GROUP BY cp.plat_id
     ORDER BY total_qte DESC
     LIMIT 5
@@ -150,16 +153,24 @@ $stmt = $conn->prepare("
     JOIN commande_plats cp ON c.commande_id = cp.commande_id
     JOIN plats p ON cp.plat_id = p.plat_id
     WHERE p.restaurant_id IN ($placeholders)
-      AND c.date_commande >= DATE_SUB(NOW(), INTERVAL 7 DAY)
-      AND c.statut != 'annulee'
+      AND c.date_commande >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+      AND $commandes_valides
     GROUP BY jour
     ORDER BY jour ASC
 ");
 $stmt->execute($restaurant_ids);
 $cmds = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-$jours = array_column($cmds, 'jour');
-$nb_cmds = array_column($cmds, 'nb_cmd');
+// Les 7 derniers jours, y compris ceux sans commande
+$cmds_par_jour = array_column($cmds, 'nb_cmd', 'jour');
+$aujourdhui = $conn->query("SELECT CURDATE()")->fetchColumn();
+$jours = [];
+$nb_cmds = [];
+for ($i = 6; $i >= 0; $i--) {
+    $ts = strtotime("$aujourdhui -$i days");
+    $jours[] = date('d/m', $ts);
+    $nb_cmds[] = (int)($cmds_par_jour[date('Y-m-d', $ts)] ?? 0);
+}
 ?>
 <!doctype html>
 <html lang="fr">
