@@ -359,10 +359,11 @@ CREATE TABLE `messages_admin` (
 CREATE TABLE `notifications` (
   `id` int(11) NOT NULL,
   `user_id` int(11) NOT NULL,
-  `type` enum('comment','reply','cadeau','commande') NOT NULL,
+  `type` enum('comment','reply','cadeau','commande','suivi') NOT NULL,
   `restaurant_id` int(11) DEFAULT NULL,
   `avis_id` int(11) DEFAULT NULL,
   `cadeau_id` int(11) DEFAULT NULL,
+  `commande_id` int(11) DEFAULT NULL,
   `message` varchar(255) NOT NULL,
   `is_read` tinyint(1) DEFAULT 0,
   `created_at` datetime DEFAULT current_timestamp()
