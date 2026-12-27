@@ -283,6 +283,13 @@ else {
       <p><strong>Date :</strong> <?= htmlspecialchars($cmd['date_commande']) ?></p>
       <p><strong>Mode de paiement :</strong> <?= htmlspecialchars(['carte' => '💳 Carte', 'paypal' => 'PayPal', 'livraison' => '🚚 À la livraison'][$cmd['mode_paiement']] ?? $cmd['mode_paiement']) ?></p>
 
+      <?php if ($cmd['statut'] === 'en_attente' && $cmd['mode_paiement'] !== 'livraison'): ?>
+        <div class="paiement-livraison-info paiement-livraison-attente">
+          💳 Cette commande n'est pas encore payée : le restaurant ne la préparera qu'après le paiement.<br>
+          <a class="btn" style="margin-top:0.7rem;" href="paiement_simule.php?commande_id=<?= (int)$cmd['commande_id'] ?>">Payer ma commande</a>
+        </div>
+      <?php endif; ?>
+
       <?php if ($cmd['mode_paiement'] === 'livraison'): ?>
         <?php if (in_array($cmd['statut'], ['en_attente', 'en_preparation'])): ?>
           <div class="paiement-livraison-info paiement-livraison-attente">
@@ -433,6 +440,9 @@ else {
             <?php endif; ?>
           </p>
           <a class="btn" href="suivi_commande.php?commande_id=<?= $c['commande_id'] ?>">Voir détails</a>
+          <?php if ($c['statut'] === 'en_attente' && $c['mode_paiement'] !== 'livraison'): ?>
+            <a class="btn" href="paiement_simule.php?commande_id=<?= (int)$c['commande_id'] ?>">💳 Payer</a>
+          <?php endif; ?>
         </div>
       <?php endforeach; ?>
     <?php endif; ?>
