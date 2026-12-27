@@ -16,7 +16,16 @@ if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
     exit;
 }
 
-$adresse = trim($_POST['adresse_livraison'] ?? $_SESSION['adresse_livraison'] ?? '');
+$adresse = $_POST['adresse_livraison'] ?? $_SESSION['adresse_livraison'] ?? '';
+$adresse = is_string($adresse) ? trim($adresse) : '';
+if ($adresse === '' || mb_strlen($adresse) > 255) {
+    $_SESSION['checkout_error'] = $adresse === ''
+        ? "⚠️ Indique une adresse de livraison pour commander."
+        : "⚠️ L'adresse de livraison est trop longue (255 caractères maximum).";
+    header('Location: panier.php');
+    exit;
+}
+
 $mode = in_array($_POST['mode_paiement'] ?? 'carte', ['carte','paypal','livraison']) ? $_POST['mode_paiement'] : 'carte';
 
 // Récupérer panier avec restaurant_id
@@ -125,8 +134,8 @@ try {
     $numero_utilisateur = $maxNum + 1;
 
     // INSERT unique dans commandes — le montant de solde utilisé sera choisi à l'étape paiement_simule.php
-    $stmt = $conn->prepare("INSERT INTO commandes (user_id, numero_utilisateur, montant_total, montant_reduction, montant_solde_utilise, coupon_id, mode_paiement, date_commande, statut) VALUES (?, ?, ?, ?, 0, ?, ?, NOW(), 'en_attente')");
-    $stmt->execute([$uid, $numero_utilisateur, $final_total, $discount_amount, $coupon_id, $mode]);
+    $stmt = $conn->prepare("INSERT INTO commandes (user_id, numero_utilisateur, montant_total, montant_reduction, montant_solde_utilise, coupon_id, mode_paiement, adresse_livraison, date_commande, statut) VALUES (?, ?, ?, ?, 0, ?, ?, ?, NOW(), 'en_attente')");
+    $stmt->execute([$uid, $numero_utilisateur, $final_total, $discount_amount, $coupon_id, $mode, $adresse]);
     $commande_id = $conn->lastInsertId();
 
     // Insérer lignes
