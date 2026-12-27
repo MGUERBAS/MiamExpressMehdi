@@ -34,7 +34,7 @@ $preferences = $stmt_pref->fetch() ?: [];
 // Commandes
 $stmt_cmd = $conn->prepare("
     SELECT c.commande_id, c.date_commande, c.statut, c.montant_total,
-           c.montant_reduction, c.mode_paiement, c.date_paiement
+           c.montant_reduction, c.mode_paiement, c.date_paiement, c.adresse_livraison
     FROM commandes c
     WHERE c.user_id = ?
     ORDER BY c.date_commande DESC
@@ -697,6 +697,9 @@ if ($format === 'pdf') {
           <span class="badge badge-green">-<?= number_format((float)$cmd['montant_reduction'], 2, ',', ' ') ?> €</span>
         <?php endif; ?>
         <span style="color:var(--text-light);font-size:0.8rem;"><?= ucfirst(h($cmd['mode_paiement'])) ?></span>
+        <?php if (!empty($cmd['adresse_livraison'])): ?>
+          <span style="color:var(--text-light);font-size:0.8rem;">📍 <?= h($cmd['adresse_livraison']) ?></span>
+        <?php endif; ?>
       </div>
       <?php if (!empty($cmd['plats'])): ?>
       <div class="cmd-body">
