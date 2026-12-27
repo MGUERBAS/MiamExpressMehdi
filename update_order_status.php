@@ -5,6 +5,7 @@ require_once 'db/config.php';
 header('Content-Type: application/json');
 require_once __DIR__ . '/csrf_helper.php';
 require_once __DIR__ . '/auth_helper.php';
+require_once __DIR__ . '/moderation_helper.php';
 
 // Doit être connecté
 if (!isset($_SESSION['user_id'])) {
@@ -90,6 +91,9 @@ if (isset($nextStatus[$current])) {
         echo json_encode(['success' => false, 'message' => 'Le statut de la commande a changé entre-temps.']);
         exit;
     }
+    // Le statut a bien changé : on prévient le client
+    fh_notifier_client_statut($conn, $commande_id, $newStatus);
+
     echo json_encode(['success' => true, 'newStatus' => $newStatus]);
     exit;
 }
