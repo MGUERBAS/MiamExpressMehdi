@@ -106,17 +106,56 @@ function fh_notifier_nouvelle_commande(PDO $conn, int $commande_id): void
         $stmt->execute([$commande_id]);
 
         $ins = $conn->prepare("
-            INSERT INTO notifications (user_id, type, restaurant_id, avis_id, message)
-            VALUES (?, 'commande', ?, NULL, ?)
+            INSERT INTO notifications (user_id, type, restaurant_id, commande_id, message)
+            VALUES (?, 'commande', ?, ?, ?)
         ");
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
             $nb = (int)$ligne['nb_plats'];
             $message = 'Commande #' . (int)$ligne['numero_utilisateur'] . ' de ' . $ligne['nom_user'] . ' : '
                 . $nb . ' plat' . ($nb > 1 ? 's' : '') . ' à préparer (' . number_format($ligne['sous_total'], 2) . ' €).';
-            $ins->execute([(int)$ligne['proprietaire_id'], $ligne['restaurant_id'], mb_substr($message, 0, 255)]);
+            $ins->execute([(int)$ligne['proprietaire_id'], $ligne['restaurant_id'], $commande_id, mb_substr($message, 0, 255)]);
         }
     } catch (PDOException $e) {
         error_log('[FoodHub] notification nouvelle commande : ' . $e->getMessage());
+    }
+}
+
+/**
+ * Prévient le client que sa commande a changé de statut.
+ * Ne bloque jamais le changement de statut en cas d'erreur.
+ *
+ * @param PDO    $conn
+ * @param int    $commande_id
+ * @param string $statut       Nouveau statut ('en_preparation', 'en_livraison' ou 'livree')
+ */
+function fh_notifier_client_statut(PDO $conn, int $commande_id, string $statut): void
+{
+    try {
+        $stmt = $conn->prepare("SELECT user_id, numero_utilisateur, mode_paiement, montant_total, montant_solde_utilise FROM commandes WHERE commande_id = ?");
+        $stmt->execute([$commande_id]);
+        $cmd = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$cmd) return;
+
+        $debut = 'Ta commande #' . (int)$cmd['numero_utilisateur'];
+        $messages = [
+            'en_preparation' => $debut . ' est en préparation.',
+            'en_livraison'   => $debut . ' est en route !',
+            'livree'         => $debut . ' est livrée. Bon appétit !'
+        ];
+        if (!isset($messages[$statut])) return;
+        $message = $messages[$statut];
+
+        // Paiement à la livraison : on rappelle le montant à préparer
+        if ($statut === 'en_livraison' && $cmd['mode_paiement'] === 'livraison') {
+            $message .= ' Prépare ' . number_format($cmd['montant_total'] - $cmd['montant_solde_utilise'], 2) . ' € pour le livreur.';
+        }
+
+        $conn->prepare("
+            INSERT INTO notifications (user_id, type, commande_id, message)
+            VALUES (?, 'suivi', ?, ?)
+        ")->execute([(int)$cmd['user_id'], $commande_id, $message]);
+    } catch (PDOException $e) {
+        error_log('[FoodHub] notification suivi client : ' . $e->getMessage());
     }
 }
 
