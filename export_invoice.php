@@ -13,7 +13,8 @@ $format = $_GET['format']; // 'pdf' ou 'csv' (csv non utilisé dans la version f
 
 // Récupérer la commande
 $stmt = $conn->prepare("
-    SELECT c.*, u.nom_user, u.email, u.telephone, u.adresse_livraison, cp.code_reduction
+    SELECT c.*, u.nom_user, u.email, u.telephone,
+           COALESCE(c.adresse_livraison, u.adresse_livraison) AS adresse_livraison, cp.code_reduction
     FROM commandes c
     JOIN users u ON c.user_id = u.user_id
     LEFT JOIN coupons cp ON c.coupon_id = cp.coupon_id
