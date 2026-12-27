@@ -180,7 +180,8 @@ CREATE TABLE `commandes` (
   `montant_solde_utilise` decimal(10,2) NOT NULL DEFAULT 0.00,
   `coupon_id` int(11) DEFAULT NULL,
   `mode_paiement` enum('carte','paypal','livraison') DEFAULT 'carte',
-  `date_paiement` timestamp NULL DEFAULT NULL
+  `date_paiement` timestamp NULL DEFAULT NULL,
+  `adresse_livraison` varchar(255) DEFAULT NULL COMMENT 'Adresse saisie au moment de la commande'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
