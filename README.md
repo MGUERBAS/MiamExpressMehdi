@@ -47,7 +47,7 @@ La liste complète est dans [`02_audit_fonctionnalites.md`](02_audit_fonctionnal
 - ❤️ Restaurants favoris
 - 🛒 Panier multi-restaurants et codes promo
 - 💰 Solde FoodHub (recharge simulée) et cadeaux entre utilisateurs
-- 📦 Suivi, annulation et renouvellement des commandes
+- 📦 Suivi, annulation, reprise du paiement et renouvellement des commandes
 - 📄 Factures imprimables en PDF
 - ⭐ Avis avec note et photo, votes et signalements
 - 💬 Forum de discussion avec images et notifications
@@ -61,14 +61,15 @@ La liste complète est dans [`02_audit_fonctionnalites.md`](02_audit_fonctionnal
 - 🍕 Gestion du menu par catégories, avec photos
 - 🔁 Restaurant ouvert/fermé et plat disponible/indisponible
 - 🎨 Musique et couleur de la page du restaurant
+- 🧾 Suivi des commandes reçues, avec deux styles au choix
 - 📊 Statistiques de ventes
 - 💬 Réponse aux avis clients
-- 🔔 Notifications (nouvel avis, restaurant accepté ou refusé)
+- 🔔 Notifications (nouvelle commande, nouvel avis, restaurant accepté ou refusé)
 
 ### Pour l'administrateur :
 - ✅ Validation des nouveaux restaurants
 - 👥 Gestion des comptes
-- 📩 Réponse aux messages et suivi des signalements
+- 📩 Réponse aux messages, suivi des signalements et suppression des avis signalés
 - 🎟️ Gestion des coupons de réduction
 - 📢 Annonces pour les utilisateurs
 - 💬 Modération du forum
@@ -253,8 +254,8 @@ Le détail fichier par fichier est dans [`01_arborescence.md`](01_arborescence.m
 
 1. **S'inscrire** : choisissez "Client" et utilisez un email réel pour pouvoir récupérer votre mot de passe
 2. **Chercher un restaurant** : liste, carte, recherche ou filtres
-3. **Commander** : ajoutez des plats au panier, entrez un code promo si vous en avez un, puis choisissez la carte (simulée) ou le paiement à la livraison
-4. **Suivre une commande** : Menu → "Suivi des commandes". L'annulation est possible tant qu'elle est en attente ou en préparation
+3. **Commander** : ajoutez des plats au panier, entrez un code promo si vous en avez un, indiquez l'adresse de livraison, puis choisissez la carte (simulée) ou le paiement à la livraison
+4. **Suivre une commande** : Menu → "Suivi des commandes". L'annulation est possible tant qu'elle est en attente ou en préparation. Une commande par carte non payée se règle avec le bouton "Payer"
 5. **Utiliser son solde** : Menu → "Mon solde" pour le recharger, puis choisissez le montant à l'étape du paiement par carte
 6. **Laisser un avis** : en bas de la page du restaurant
 
@@ -264,12 +265,13 @@ Le détail fichier par fichier est dans [`01_arborescence.md`](01_arborescence.m
 2. **Ajouter un restaurant** depuis l'accueil ou le profil, avec ses plats
 3. **Attendre la validation** : elle est automatique ou faite par l'administrateur, et une notification annonce le résultat
 4. **Gérer le restaurant** : Profil → "Mes restaurants" → "Modifier"
-5. **Voir les ventes** : Profil → "Voir les statistiques"
-6. **Répondre aux avis** depuis la page du restaurant
+5. **Traiter les commandes** : Profil → "Commandes reçues", puis le bouton de chaque commande pour passer à l'étape suivante. Le style de la page se choisit dans les paramètres
+6. **Voir les ventes** : Profil → "Voir les statistiques"
+7. **Répondre aux avis** depuis la page du restaurant
 
 ### Pour l'administrateur
 
-- **Notifications** : valider les restaurants et traiter les signalements
+- **Notifications** : valider les restaurants et traiter les signalements ("Voir", puis ❌ pour supprimer l'avis)
 - **Utilisateurs** : désactiver, réactiver ou supprimer un compte
 - **Messages** : répondre par notification ou par email
 - **Coupons** : créer, désactiver ou supprimer un code

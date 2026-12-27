@@ -1,6 +1,6 @@
 # Fonctionnalités de FoodHub
 
-> **Mise à jour : 25/12/2026** (version 3.5.0), d'après le code et la structure de la base de données.
+> **Mise à jour : 27/12/2026** (version 3.5.0), d'après le code et la structure de la base de données.
 
 Projet PHP procédural (BTS SIO) simulant une plateforme de commande de repas en ligne
 multi-restaurants, avec comptes client/propriétaire, administration, panier, paiement simulé,
@@ -79,7 +79,7 @@ avis et forum.
 - Nom, téléphone, adresse (autocomplétion), description, couleur du profil public, photo, mot de passe.
 - Enregistrement en AJAX avec la barre « modifications non enregistrées ».
 - Email : état (vérifié, non vérifié, fictif), renvoi du lien, changement d'adresse.
-- Propriétaire : liste de ses restaurants et accès aux statistiques.
+- Propriétaire : liste de ses restaurants, accès aux commandes reçues et aux statistiques.
 
 ### 3.2 Profil public (`profil_public.php`)
 - Photo, badge, description, statistiques, statut en ligne, derniers avis, restaurants.
@@ -130,7 +130,9 @@ avis et forum.
 
 ### 5.4 Vérification automatique (`auto_verify_restaurant.php`)
 - Tâche planifiée toutes les 10 minutes, pour les restaurants non validés créés il y a plus de 10 minutes.
-- Score inférieur à 10 : restaurant validé. Sinon : restaurant supprimé.
+- Score inférieur à 10 : restaurant validé.
+- Score de 10 à 19 : le restaurant reste en attente de la décision d'un administrateur.
+- Score de 20 ou plus : restaurant supprimé.
 - Un restaurant qui a déjà des commandes est laissé à l'administrateur.
 - Accès web protégé par `CRON_SECRET`.
 - Le propriétaire est **notifié** de l'acceptation ou du refus, comme pour une décision d'administrateur.
@@ -153,23 +155,35 @@ avis et forum.
 
 ### 6.2 Validation (`checkout.php`)
 - Prix, coupon, ouverture des restaurants et disponibilité des plats revérifiés côté serveur.
+- **Adresse de livraison obligatoire**, enregistrée avec la commande (255 caractères maximum).
 - Création de la commande dans une transaction, avec un numéro propre à chaque client.
 - Modes proposés : carte (simulée) ou paiement à la livraison.
 
 ### 6.3 Paiement simulé (`paiement_simule.php`)
 - Utilisation de tout ou partie du solde FoodHub.
 - Débit du solde et changement de statut protégés contre la double validation.
+- Refusé pour une commande à régler à la livraison.
 
 ### 6.4 Suivi (`suivi_commande.php`, `update_order_status.php`)
 - Statuts : `en_attente → en_preparation → en_livraison → livree`, ou `annulee`.
 - Seul un propriétaire concerné ou un administrateur peut faire avancer une commande.
-- Une commande par carte non payée ne peut pas avancer.
+- Une commande par carte non payée ne peut pas avancer. Le client peut **reprendre le paiement** depuis le suivi.
 - Le client peut annuler tant que la commande est en attente ou en préparation :
   le solde utilisé est remboursé et l'utilisation du coupon est rendue.
 - « Commander à nouveau » ne reprend que les plats encore commandables.
 - Facture : page à imprimer ou à enregistrer en PDF (`export_invoice.php`).
 
-### 6.5 Solde et cadeaux
+### 6.5 Commandes reçues (`commandes_recues.php`)
+- Réservée aux propriétaires, accessible depuis leur profil.
+- Onglets « En cours » (la plus ancienne en premier) et « Terminées », chargés en AJAX, 100 commandes maximum par onglet.
+- Pour chaque commande : client, plats du propriétaire, montant et étape. L'adresse et le téléphone ne sont
+  affichés que tant que la commande est en cours.
+- Un bouton fait passer la commande à l'étape suivante.
+- Montant à encaisser affiché pour un paiement à la livraison.
+- Les commandes par carte non payées ne sont pas affichées.
+- Deux styles au choix dans les paramètres : **FoodHub** (par défaut) ou **eShop**.
+
+### 6.6 Solde et cadeaux
 - Recharge simulée de 5 € à 500 €. Seuls les 4 derniers chiffres de la carte sont conservés.
 - Historique des recharges et des cadeaux.
 - Cadeau de 1 € à 500 € à un autre utilisateur, avec message, notification et limite de 3 envois par 5 minutes.
@@ -180,10 +194,12 @@ avis et forum.
 
 - Note de 1 à 5, commentaire de 1000 caractères, photo facultative, 3 avis par 3 minutes.
 - Modification du texte par l'auteur.
-- Suppression par l'auteur ou par le propriétaire du restaurant.
+- Suppression par l'auteur, par le propriétaire du restaurant ou par un administrateur.
+  Si c'est l'administrateur, l'auteur est notifié.
 - Like/dislike, un vote par personne.
 - Réponse du propriétaire, avec notification à l'auteur.
-- Signalement à l'administrateur, une seule fois par avis et par personne.
+- Signalement à l'administrateur, une seule fois par avis et par personne. Les signalements d'un avis supprimé
+  sont classés automatiquement.
 
 ---
 
@@ -204,8 +220,10 @@ avis et forum.
 
 ## 9. Notifications (`notifications.php`)
 
-- Nouvel avis sur son restaurant, réponse à son avis, cadeau reçu, réponse de l'administrateur,
-  restaurant accepté ou refusé.
+- Nouvel avis sur son restaurant, réponse à son avis, avis supprimé par un administrateur, cadeau reçu,
+  réponse de l'administrateur, restaurant accepté ou refusé.
+- **Nouvelle commande** pour le propriétaire : dès la validation si le paiement se fait à la livraison,
+  après le paiement si c'est par carte.
 - Les notifications restent dans l'historique même si l'avis ou le restaurant est supprimé.
 - Partie administrateur : restaurants à valider et signalements à traiter.
 
@@ -246,6 +264,7 @@ avis et forum.
 - Notifications du forum, profil privé, réduction des animations.
 - **Zoom d'affichage** de 80 à 150 %.
 - Menu classique ou **grille d'icônes**.
+- Propriétaires : style de la page des commandes reçues.
 
 ---
 
@@ -279,7 +298,7 @@ avis et forum.
 | Commander, laisser un avis, participer au forum | ✅ | ✅ | ✅ |
 | Gérer un restaurant | ❌ | ✅ (les siens) | Les siens uniquement |
 | Répondre à un avis | ❌ | ✅ (ses restaurants) | Ses restaurants uniquement |
-| Supprimer l'avis d'un autre | ❌ | ✅ (ses restaurants) | Ses restaurants uniquement |
+| Supprimer l'avis d'un autre | ❌ | ✅ (ses restaurants) | ✅ |
 | Faire avancer une commande | ❌ | ✅ (ses restaurants) | ✅ |
 | Valider ou refuser un restaurant en attente | ❌ | ❌ | ✅ |
 | Gérer comptes, coupons, annonces, messages, maintenance | ❌ | ❌ | ✅ |
@@ -290,20 +309,16 @@ avis et forum.
 ## 16. Limites connues
 
 ### Commandes
-- Le propriétaire n'a **aucune page listant les commandes reçues** et n'est pas notifié d'une nouvelle commande.
-  L'avancement automatique de `suivi_commande.php` ne marche que si l'acheteur est lui-même administrateur
-  ou propriétaire du restaurant.
-- Une commande par carte non payée ne peut pas être reprise depuis le suivi (aucun bouton « Payer »).
-- L'adresse saisie dans le panier n'est pas enregistrée avec la commande. La facture utilise l'adresse
-  actuelle du profil.
+- Une commande passée dans plusieurs restaurants a un seul statut : un propriétaire qui la fait avancer
+  la fait avancer pour tous.
+- Le client n'est pas notifié quand le statut change, et doit recharger la page de suivi pour le voir.
+- Une commande par carte peut être payée plus tard même si le restaurant a fermé entre-temps.
+- Les commandes passées avant le 27/12/2026 n'ont pas d'adresse enregistrée : l'adresse actuelle du profil est utilisée.
 - Le solde FoodHub ne peut pas être utilisé avec le paiement à la livraison.
 - PayPal est prévu dans le code et la base, mais pas proposé dans le panier.
 
 ### Administration
-- Un restaurant au score de 10 à 19 est censé attendre l'administrateur, mais la vérification automatique le supprime
-  à son prochain passage s'il n'a pas de commande. Cela concerne aussi un restaurant déjà validé puis modifié.
 - La réponse d'un administrateur par notification est limitée par la colonne `notifications.message` (255 caractères).
-- Un administrateur reçoit les signalements d'avis, mais ne peut pas supprimer l'avis (sauf sur son restaurant).
 - Aucune page pour gérer ou retirer un restaurant déjà validé.
 - Le rôle `admin` ne se donne que dans la base de données, y compris pour le premier compte d'une nouvelle
   installation.

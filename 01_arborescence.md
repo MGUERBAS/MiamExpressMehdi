@@ -1,6 +1,6 @@
 # Arborescence du projet FoodHub
 
-> **Mise à jour : 25/12/2026**, d'après la liste réelle des fichiers du projet.
+> **Mise à jour : 27/12/2026**, d'après la liste réelle des fichiers du projet.
 >
 > Les éléments marqués `(*)` ne figurent pas dans cette liste, mais ils sont utilisés par le code
 > ou présents sur le serveur (dossiers générés, fichiers cachés, vidéos).
@@ -36,6 +36,8 @@ foodhub/  (racine du site, ~/www sur AlwaysData)
 │   ├── style.css                     # Feuille de style globale
 │   ├── apropos.css
 │   ├── barre_annonces.css
+│   ├── commandes_recues_eshop.css    # Commandes reçues, style eShop
+│   ├── commandes_recues_foodhub.css  # Commandes reçues, style FoodHub (par défaut)
 │   ├── contact_admin.css
 │   ├── forum.css
 │   ├── profile.css
@@ -97,7 +99,8 @@ foodhub/  (racine du site, ~/www sur AlwaysData)
 ├── profile_proprio.php               # Profil propriétaire + liste de ses restaurants
 ├── profil_public.php / profil_public.css
 ├── profil_image.css
-├── parametres.php                    # Préférences (notifs, profil privé, zoom, menu, animations)
+├── parametres.php                    # Préférences (notifs, profil privé, zoom, menu, animations,
+│                                     #   style des commandes reçues)
 ├── export_mes_donnees.php            # Export RGPD (JSON ou PDF imprimable)
 ├── delete_account.php                # Suppression de son propre compte
 │
@@ -127,7 +130,8 @@ foodhub/  (racine du site, ~/www sur AlwaysData)
 ├── get_panier_count.php              # Compteur du panier dans le menu
 ├── checkout.php                      # Création de la commande
 ├── paiement_simule.php               # Paiement fictif + utilisation du solde
-├── suivi_commande.php                # Liste, détail et annulation de ses commandes
+├── suivi_commande.php                # Liste, détail, annulation et reprise du paiement de ses commandes
+├── commandes_recues.php              # Commandes reçues par le propriétaire (onglets en AJAX)
 ├── update_order_status.php           # Passage au statut suivant (propriétaire / admin)
 ├── reorder_command.php               # « Commander à nouveau »
 ├── export_invoice.php                # Facture imprimable
@@ -177,7 +181,7 @@ foodhub/  (racine du site, ~/www sur AlwaysData)
 ├── rate_limit_helper.php             # Limitation du nombre d'actions
 ├── upload_helper.php                 # Envoi sécurisé d'images
 ├── mail_helper.php                   # Emails (PHPMailer)
-├── moderation_helper.php             # Blocage de republication, notif au propriétaire,
+├── moderation_helper.php             # Blocage de republication, notifs au propriétaire,
 │                                     #   suppression complète d'un restaurant
 ├── detection_NSFW.php                # Détection de contenu inapproprié (score)
 ├── musiques_menu_helper.php          # Liste blanche des musiques de menu
