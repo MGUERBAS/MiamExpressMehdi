@@ -15,8 +15,8 @@ $stmt->execute([$commande_id, $uid]);
 $commande = $stmt->fetch();
 if (!$commande) abort_404('commande');
 
-// Si la commande a déjà été traitée (paiement déjà confirmé), inutile de repasser par ici
-if ($commande['statut'] !== 'en_attente') {
+// Si la commande a déjà été traitée (paiement déjà confirmé) ou se règle au livreur, inutile de passer par ici
+if ($commande['statut'] !== 'en_attente' || $commande['mode_paiement'] === 'livraison') {
     header("Location: suivi_commande.php?commande_id=".$commande_id);
     exit;
 }
