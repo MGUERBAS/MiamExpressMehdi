@@ -450,53 +450,6 @@ else {
 
 </main>
 
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-  const timing = {
-    en_attente: 10000,
-    en_preparation: 15000,
-    en_livraison: 20000
-  };
-
-  const orders = document.querySelectorAll('.order-container');
-
-  orders.forEach(order => {
-    let statusEl = order.querySelector('.order-status');
-    let currentStatus = statusEl.textContent.trim().toLowerCase();
-    const commandeId = order.dataset.commandeId;
-
-    const updateStatus = () => {
-      if (!currentStatus) return;
-      let delay = timing[currentStatus] || 0;
-      if (delay === 0) return;
-
-      setTimeout(async () => {
-        try {
-          const csrfEl = document.querySelector('input[name="csrf_token"]');
-          const csrfSuffix = csrfEl ? '&csrf_token=' + encodeURIComponent(csrfEl.value) : '';
-          const resp = await fetch('update_order_status.php', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-            body: 'commande_id=' + encodeURIComponent(commandeId) + csrfSuffix
-          });
-          const data = await resp.json();
-          if (data.success) {
-            currentStatus = data.newStatus;
-            statusEl.textContent = currentStatus.replace('_',' ');
-            statusEl.className = 'order-status status-' + currentStatus;
-            updateStatus();
-          }
-        } catch (err) {
-          console.error(err);
-        }
-      }, delay);
-    };
-
-    updateStatus();
-  });
-});
-</script>
-
 <script src="assets/three.min.js"></script>
 <script src="assets/vanta.waves.min.js"></script>
 
