@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: mysql-foodhub-sio.alwaysdata.net
--- Generation Time: Dec 24, 2026 at 05:36 PM
+-- Generation Time: Dec 28, 2026 at 08:46 PM
 -- Server version: 11.4.14-MariaDB
 -- PHP Version: 8.4.29
 
@@ -482,6 +482,8 @@ CREATE TABLE `restaurants` (
   `categorie` varchar(50) DEFAULT NULL,
   `description_resto` text DEFAULT NULL,
   `verified` tinyint(1) NOT NULL DEFAULT 0,
+  `masque_admin` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Masqué par un administrateur (1) : lui seul peut le remettre en ligne',
+  `raison_masque` varchar(255) DEFAULT NULL COMMENT 'Raison donnée au propriétaire',
   `ouvert` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `musique_menu` varchar(50) DEFAULT 'default' COMMENT 'Clé de la musique jouée sur menu.php (whitelist PHP)',
