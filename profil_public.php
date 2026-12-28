@@ -33,7 +33,7 @@ function temps_ecoule(?string $datetime): string {
 $stmt = $conn->prepare("
     SELECT u.*, 
            (SELECT COUNT(*) FROM avis WHERE user_id = u.user_id) as nb_avis,
-           (SELECT COUNT(*) FROM restaurants WHERE proprietaire_id = u.user_id) as nb_restaurants
+           (SELECT COUNT(*) FROM restaurants WHERE proprietaire_id = u.user_id AND verified = 1) as nb_restaurants
     FROM users u 
     WHERE u.user_id = ?
 ");
@@ -93,7 +93,7 @@ if (!$profil_masque) {
         SELECT a.*, r.nom_restaurant, r.restaurant_id
         FROM avis a
         JOIN restaurants r ON a.restaurant_id = r.restaurant_id
-        WHERE a.user_id = ?
+        WHERE a.user_id = ? AND r.verified = 1
         ORDER BY a.date_avis DESC
         LIMIT 5
     ");
