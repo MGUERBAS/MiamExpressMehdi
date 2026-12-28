@@ -33,6 +33,7 @@ try {
                description_resto, proprietaire_id
         FROM restaurants
         WHERE verified = 0
+          AND masque_admin = 0
           AND created_at <= (NOW() - INTERVAL 10 MINUTE)
           AND NOT EXISTS (
               SELECT 1 FROM commande_plats cp
