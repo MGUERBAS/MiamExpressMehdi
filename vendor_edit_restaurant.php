@@ -157,6 +157,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_restaurant']))
             $notifStmt = $conn->prepare("INSERT INTO notifications (user_id, type, restaurant_id, avis_id, message) VALUES (?, 'comment', ?, NULL, ?)");
             $notifStmt->execute([1, $rid, "Restaurant modifié et signalé pour vérification : " . $nom . " ⚠️ [À vérifier — contenu signalé]"]);
             $msg = "Restaurant mis à jour. ⚠️ Contenu signalé : le restaurant repasse en attente de validation par l'admin.";
+        } elseif (!empty($resto['masque_admin'])) {
+            // Masqué par un admin : lui seul peut le remettre en ligne, on le prévient de la correction (une seule alerte non lue)
+            $message_correction = "Le restaurant masqué « " . $resto['nom_restaurant'] . " » a été modifié par son propriétaire. Tu peux le relire dans Gestion des restaurants.";
+            $stmtDeja = $conn->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = 1 AND is_read = 0 AND message = ?");
+            $stmtDeja->execute([$message_correction]);
+            if ((int)$stmtDeja->fetchColumn() === 0) {
+                fh_notifier_proprietaire($conn, 1, $message_correction);
+            }
+            $msg = "Restaurant mis à jour. Il reste masqué jusqu'à ce qu'un administrateur le remette en ligne.";
         } else {
             $msg = "Restaurant mis à jour.";
         }
@@ -412,6 +421,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_restaurant']))
 
 <a class="title" href="menu.php?restaurant_id=<?=(int)$resto['restaurant_id']?>"><h1>Modifier : <?=htmlspecialchars($resto['nom_restaurant'])?> ↗</h1></a>
 <?php if (!empty($msg)) echo "<div class='success'>".htmlspecialchars($msg)."</div>"; ?>
+<?php if (!empty($resto['masque_admin'])): ?>
+  <div class="error">Ce restaurant est masqué par un administrateur, les clients ne le voient plus.<?= !empty($resto['raison_masque']) ? ' Raison : ' . htmlspecialchars($resto['raison_masque']) : '' ?></div>
+<?php endif; ?>
 
 <!-- FORMULAIRE RESTAURANT -->
 <form method="post" class="form" id="restaurant-form">
