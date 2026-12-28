@@ -75,7 +75,7 @@ function fh_delete_user(PDO $conn, int $uid, ?string $google_token = null): void
 
             if (!empty($restaurants_avec_commandes)) {
                 $in_c = str_repeat('?,', count($restaurants_avec_commandes) - 1) . '?';
-                $conn->prepare("UPDATE restaurants SET proprietaire_id = 1, verified = 0, ouvert = 0 WHERE restaurant_id IN ($in_c)")->execute($restaurants_avec_commandes);
+                $conn->prepare("UPDATE restaurants SET proprietaire_id = 1, verified = 0, masque_admin = 1, raison_masque = 'Compte du propriétaire supprimé', ouvert = 0 WHERE restaurant_id IN ($in_c)")->execute($restaurants_avec_commandes);
                 $restaurants = array_values(array_diff($restaurants, $restaurants_avec_commandes));
             }
         }
