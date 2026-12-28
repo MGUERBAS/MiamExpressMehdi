@@ -18,7 +18,7 @@ if (isset($_SESSION['user_id'])) {
     $notifCount = (int)$stmt->fetchColumn();
 
     if ($is_owner) {
-        $pQ = $conn->query("SELECT COUNT(*) FROM restaurants WHERE verified = 0");
+        $pQ = $conn->query("SELECT COUNT(*) FROM restaurants WHERE verified = 0 AND masque_admin = 0");
         $pendingRestoCount = (int)$pQ->fetchColumn();
     }
 
@@ -87,6 +87,7 @@ if (isset($_SESSION['user_id'])) {
     // affichés que si admin
     if (fh_is_admin($conn)) {
         $fh_nav_items[] = ['icon' => '👥', 'label' => 'Utilisateurs', 'href' => 'admin_users.php'];
+        $fh_nav_items[] = ['icon' => '🏪', 'label' => 'Gestion restaurants', 'href' => 'admin_restaurants.php'];
         $fh_nav_items[] = ['icon' => '📩', 'label' => 'Messages', 'href' => 'admin_messages.php'];
         $fh_nav_items[] = ['icon' => '🎟️', 'label' => 'Coupons', 'href' => 'admin_coupons.php'];
         $fh_nav_items[] = ['icon' => '📢', 'label' => 'Annonces', 'href' => 'admin_annonces.php'];
@@ -157,6 +158,7 @@ html { zoom: var(--fh-zoom); }
     
   <?php if (isset($_SESSION['user_id']) && isset($conn) && fh_is_admin($conn)): ?>
     <a href="admin_users.php">👥 Utilisateurs</a>
+    <a href="admin_restaurants.php">🏪 Gestion restaurants</a>
     <a href="admin_messages.php">📩 Messages</a>
     <a href="admin_coupons.php">🎟️ Coupons</a>
     <a href="admin_annonces.php">📢 Annonces</a>
