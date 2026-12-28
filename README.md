@@ -68,6 +68,7 @@ La liste complète est dans [`02_audit_fonctionnalites.md`](02_audit_fonctionnal
 
 ### Pour l'administrateur :
 - ✅ Validation des nouveaux restaurants
+- 🏪 Gestion des restaurants : masquer, remettre en ligne ou supprimer
 - 👥 Gestion des comptes
 - 📩 Réponse aux messages, suivi des signalements et suppression des avis signalés
 - 🎟️ Gestion des coupons de réduction
@@ -273,6 +274,7 @@ Le détail fichier par fichier est dans [`01_arborescence.md`](01_arborescence.m
 
 - **Notifications** : valider les restaurants et traiter les signalements ("Voir", puis ❌ pour supprimer l'avis)
 - **Utilisateurs** : désactiver, réactiver ou supprimer un compte
+- **Gestion restaurants** : masquer un restaurant en donnant une raison, le remettre en ligne, ou le supprimer s'il n'a aucune commande
 - **Messages** : répondre par notification ou par email
 - **Coupons** : créer, désactiver ou supprimer un code
 - **Annonces** : publier un message sur la page d'accueil

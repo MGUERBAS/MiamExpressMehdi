@@ -1,6 +1,6 @@
 # Fonctionnalités de FoodHub
 
-> **Mise à jour : 27/12/2026** (version 3.5.0), d'après le code et la structure de la base de données.
+> **Mise à jour : 28/12/2026** (version 3.5.0), d'après le code et la structure de la base de données.
 
 Projet PHP procédural (BTS SIO) simulant une plateforme de commande de repas en ligne
 multi-restaurants, avec comptes client/propriétaire, administration, panier, paiement simulé,
@@ -62,8 +62,8 @@ avis et forum.
 ### 2.6 Suppression de compte (`delete_account.php`, `delete_user_helper.php`)
 - Même fonction pour la suppression par l'utilisateur et par un administrateur.
 - Supprime photos, avis, votes, panier, favoris, commandes, notifications, préférences et traces techniques.
-- Restaurants **sans commande** : supprimés. Restaurants **avec des commandes** : transférés au compte n° 1 et masqués,
-  pour garder l'historique des clients.
+- Restaurants **sans commande** : supprimés. Restaurants **avec des commandes** : transférés au compte n° 1 et masqués
+  (visibles dans `admin_restaurants.php`), pour garder l'historique des clients.
 - Forum : messages conservés mais anonymisés.
 - Le compte n° 1 et le dernier administrateur sont protégés.
 - Email de confirmation si l'adresse est vérifiée.
@@ -127,6 +127,8 @@ avis et forum.
 - Un contenu refusé par un administrateur ne peut pas être renvoyé à l'identique pendant 72 h.
 - Suppression **interdite si le restaurant a déjà des commandes**. Sinon, suppression complète :
   plats, avis, votes, favoris, paniers et images.
+- Un restaurant **masqué par un administrateur** reste modifiable : la raison est affichée au propriétaire,
+  et l'administrateur est notifié quand le formulaire du restaurant est enregistré.
 
 ### 5.4 Vérification automatique (`auto_verify_restaurant.php`)
 - Tâche planifiée toutes les 10 minutes, pour les restaurants non validés créés il y a plus de 10 minutes.
@@ -134,6 +136,7 @@ avis et forum.
 - Score de 10 à 19 : le restaurant reste en attente de la décision d'un administrateur.
 - Score de 20 ou plus : restaurant supprimé.
 - Un restaurant qui a déjà des commandes est laissé à l'administrateur.
+- Un restaurant masqué par un administrateur est ignoré.
 - Accès web protégé par `CRON_SECRET`.
 - Le propriétaire est **notifié** de l'acceptation ou du refus, comme pour une décision d'administrateur.
 
@@ -224,6 +227,8 @@ avis et forum.
   réponse de l'administrateur, restaurant accepté ou refusé.
 - **Nouvelle commande** pour le propriétaire : dès la validation si le paiement se fait à la livraison,
   après le paiement si c'est par carte.
+- **Suivi de commande** pour le client : en préparation, en route (avec le montant à préparer si le paiement
+  se fait à la livraison) et livrée. Le bouton ouvre directement la commande.
 - Les notifications restent dans l'historique même si l'avis ou le restaurant est supprimé.
 - Partie administrateur : restaurants à valider et signalements à traiter.
 
@@ -242,14 +247,22 @@ avis et forum.
 | Page | Fonction |
 |---|---|
 | `admin_users.php` | Désactiver, réactiver ou supprimer un compte, historique des 20 dernières actions |
+| `admin_restaurants.php` | Rechercher, masquer, remettre en ligne ou supprimer un restaurant, historique des 20 dernières actions |
 | `admin_messages.php` | Lire, filtrer, supprimer et répondre aux messages |
 | `admin_coupons.php` | Créer, activer/désactiver et supprimer des codes de réduction |
 | `admin_annonces.php` | Créer et supprimer des annonces, modifier leur message |
 | `admin_maintenance.php` | Activer ou désactiver la maintenance |
 | `notifications.php` | Valider ou refuser un restaurant, voir ou ignorer un signalement |
 
-- Les actions sur les comptes, la validation des restaurants, et l'activation, la désactivation et la
-  suppression des coupons sont enregistrées dans `admin_actions`.
+- Les actions sur les comptes, les restaurants et les coupons (sauf la création d'un coupon) sont enregistrées
+  dans `admin_actions`.
+
+### Gestion des restaurants (`admin_restaurants.php`)
+- Recherche par nom ou propriétaire, filtres « En ligne », « En attente » et « Masqués ».
+- **Masquer** (`restaurants.masque_admin`) : le restaurant n'est plus visible ni commandable, ses commandes
+  en cours continuent. Seul un administrateur peut le remettre en ligne.
+- **Supprimer** : possible seulement si le restaurant n'a aucune commande.
+- Une raison est obligatoire pour masquer ou supprimer. Le propriétaire est notifié à chaque action.
 
 ### Mode maintenance
 - État enregistré dans `parametres_site`.
@@ -271,7 +284,8 @@ avis et forum.
 ## 13. Fonctionnalités annexes
 
 - **Statistiques vendeur** : chiffre d'affaires après réductions, moyenne par commande, plat le plus vendu,
-  top 5, commandes des 7 derniers jours, filtre par restaurant.
+  top 5, commandes des 7 derniers jours, filtre par restaurant. Les commandes annulées et les commandes
+  par carte non payées ne sont pas comptées.
 - **Lecteur média** (`media_player.php`) : playlist YouTube, lecture aléatoire, boucle, plein écran,
   raccourcis clavier, reprise de la dernière vidéo.
 - **Volume** (`slider_son.php`) : réglage conservé d'une page à l'autre.
@@ -301,6 +315,7 @@ avis et forum.
 | Supprimer l'avis d'un autre | ❌ | ✅ (ses restaurants) | ✅ |
 | Faire avancer une commande | ❌ | ✅ (ses restaurants) | ✅ |
 | Valider ou refuser un restaurant en attente | ❌ | ❌ | ✅ |
+| Masquer ou remettre en ligne n'importe quel restaurant | ❌ | ❌ | ✅ |
 | Gérer comptes, coupons, annonces, messages, maintenance | ❌ | ❌ | ✅ |
 | Modérer le forum | ❌ | ❌ | ✅ |
 
@@ -311,7 +326,8 @@ avis et forum.
 ### Commandes
 - Une commande passée dans plusieurs restaurants a un seul statut : un propriétaire qui la fait avancer
   la fait avancer pour tous.
-- Le client n'est pas notifié quand le statut change, et doit recharger la page de suivi pour le voir.
+- La page de suivi ne se met pas à jour toute seule : le client doit la recharger pour voir le nouveau statut.
+- Le client n'est pas notifié du passage en préparation après un paiement par carte (il vient de payer).
 - Une commande par carte peut être payée plus tard même si le restaurant a fermé entre-temps.
 - Les commandes passées avant le 27/12/2026 n'ont pas d'adresse enregistrée : l'adresse actuelle du profil est utilisée.
 - Le solde FoodHub ne peut pas être utilisé avec le paiement à la livraison.
@@ -319,7 +335,8 @@ avis et forum.
 
 ### Administration
 - La réponse d'un administrateur par notification est limitée par la colonne `notifications.message` (255 caractères).
-- Aucune page pour gérer ou retirer un restaurant déjà validé.
+- Restaurant masqué : l'administrateur n'est pas prévenu si le propriétaire change seulement la description
+  (sauf contenu suspect) ou la photo d'un plat.
 - Le rôle `admin` ne se donne que dans la base de données, y compris pour le premier compte d'une nouvelle
   installation.
 - Annonces : ni modification du titre et des dates, ni bouton pour les désactiver. Coupons : pas de modification.
@@ -327,8 +344,7 @@ avis et forum.
 ### Avis, forum et statistiques
 - La note et la photo d'un avis ne sont pas modifiables. Il n'est pas nécessaire d'avoir commandé pour donner un avis.
 - Les messages du forum ne sont ni modifiables ni signalables, malgré les colonnes `modifie` et `date_modification`.
-- Statistiques : période fixe de 7 jours, jours sans commande absents du graphique, commandes non payées
-  comptées dans le chiffre d'affaires.
+- Statistiques : le graphique des commandes est limité aux 7 derniers jours.
 
 ### Technique
 - Le service worker ne gère pas le mode hors ligne.

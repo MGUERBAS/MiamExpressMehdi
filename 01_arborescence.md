@@ -1,6 +1,6 @@
 # Arborescence du projet FoodHub
 
-> **Mise à jour : 27/12/2026**, d'après la liste réelle des fichiers du projet.
+> **Mise à jour : 28/12/2026**, d'après la liste réelle des fichiers du projet.
 >
 > Les éléments marqués `(*)` ne figurent pas dans cette liste, mais ils sont utilisés par le code
 > ou présents sur le serveur (dossiers générés, fichiers cachés, vidéos).
@@ -151,6 +151,7 @@ foodhub/  (racine du site, ~/www sur AlwaysData)
 │
 │  ── Administration ──
 ├── admin_users.php / admin_users.css
+├── admin_restaurants.php             # Masquer, remettre en ligne ou supprimer un restaurant
 ├── admin_messages.php / admin_messages.css
 ├── admin_coupons.php
 ├── admin_annonces.php
