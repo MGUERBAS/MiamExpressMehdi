@@ -35,12 +35,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   }
 
   if ($is_admin && isset($_POST["verify_id"], $_POST["action"])) {
+    if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) { http_response_code(403); exit; }
     $rid = (int) $_POST["verify_id"];
     $action = $_POST["action"];
 
     // Seuls les restaurants EN ATTENTE peuvent être acceptés ou refusés ici
     // (évite de supprimer un restaurant déjà validé si la page était périmée)
-    $stmtResto = $conn->prepare("SELECT proprietaire_id, nom_restaurant, description_resto FROM restaurants WHERE restaurant_id = ? AND verified = 0");
+    // Un restaurant masqué par un admin se gère dans admin_restaurants.php
+    $stmtResto = $conn->prepare("SELECT proprietaire_id, nom_restaurant, description_resto FROM restaurants WHERE restaurant_id = ? AND verified = 0 AND masque_admin = 0");
     $stmtResto->execute([$rid]);
     $restoRefuse = $stmtResto->fetch(PDO::FETCH_ASSOC);
 
@@ -399,7 +401,8 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <main class="container">
       <h2>🛠 Vérification des restaurants</h2>
       <?php
-      $pendingStmt = $conn->prepare("SELECT * FROM restaurants WHERE verified = 0 ORDER BY restaurant_id DESC");
+      $pendingStmt = $conn->prepare("SELECT * FROM restaurants WHERE verified = 0 AND masque_admin = 0 ORDER BY restaurant_id DESC");
+
       $pendingStmt->execute();
       $pending = $pendingStmt->fetchAll(PDO::FETCH_ASSOC);
 
