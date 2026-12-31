@@ -690,6 +690,17 @@ span[id="profil"] {
     color: #333;
 }
 
+/* Disparition en fondu du message d'information */
+.menu-signalement-info {
+    transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.menu-signalement-info.disparait {
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+}
+
 .bubble-wrapper.other .message-bubble {
     -webkit-touch-callout: none;
 }

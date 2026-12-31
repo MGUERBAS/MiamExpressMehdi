@@ -1386,8 +1386,16 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
     let menuSignalement = null;
 
     function fermerMenuSignalement() {
-      menuSignalement?.remove();
+      const menu = menuSignalement;
       menuSignalement = null;
+      if (!menu) return;
+      // Le message d'information disparaît en fondu, le menu se ferme directement
+      if (menu.classList.contains('menu-signalement-info')) {
+        menu.classList.add('disparait');
+        setTimeout(() => menu.remove(), 500);
+      } else {
+        menu.remove();
+      }
     }
 
     // Place le menu au point cliqué sans le laisser sortir de l'écran
