@@ -215,6 +215,7 @@ avis et forum.
 - Catégories : restaurants, recettes, conseils, général. 15 sujets par page.
 - Discussion façon messagerie, actualisée toutes les **3 secondes** (nouveaux messages et suppressions).
 - Réponses à un message avec aperçu, liens cliquables.
+- **Modification de son message** pendant 15 minutes, avec la mention « modifié », visible en direct par les autres.
 - 2 images par message, 5 Mo chacune, avec recompression.
 - Limites : 7 messages par minute, 3 sujets par 10 minutes, 2000 caractères par réponse.
 - Suppression par l'auteur ou un administrateur. Un message supprimé par un administrateur ne peut pas être
@@ -345,7 +346,7 @@ avis et forum.
 
 ### Avis, forum et statistiques
 - La note et la photo d'un avis ne sont pas modifiables. Il n'est pas nécessaire d'avoir commandé pour donner un avis.
-- Les messages du forum ne sont ni modifiables ni signalables, malgré les colonnes `modifie` et `date_modification`.
+- Les messages du forum ne sont pas signalables.
 - Statistiques : le graphique des commandes est limité aux 7 derniers jours.
 
 ### Technique

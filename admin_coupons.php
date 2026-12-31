@@ -37,6 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['toggle_coupon'])) {
     if ($actif_actuel !== false) {
         $nouvel_etat = $actif_actuel ? 0 : 1;
         $conn->prepare("UPDATE coupons SET actif = ? WHERE coupon_id = ?")->execute([$nouvel_etat, $id]);
+        $_SESSION['toggle_message'] = $nouvel_etat;
         $stmtLog = $conn->prepare("INSERT INTO admin_actions (admin_id, target_user_id, target_type, target_id, action_type, raison) VALUES (?, ?, ?, ?, ?, ?)");
         $stmtLog->execute([fh_current_user_id(), 0, 'coupon', $id, $nouvel_etat ? 'activer' : 'desactiver', $nouvel_etat ? 'Réactivation d\'un coupon par l\'admin' : 'Désactivation d\'un coupon par l\'admin']);
     }
@@ -222,6 +223,11 @@ if ($error && $_SERVER['REQUEST_METHOD'] !== 'POST') {
         <?php unset($_SESSION['created_message']); ?>
     <?php endif; ?>
     
+    <?php if (isset($_SESSION['toggle_message'])): ?>
+        <div class="success"><?= $_SESSION['toggle_message'] ? '▶️ Coupon réactivé avec succès !' : '⏸️ Coupon désactivé : les clients ne peuvent plus l\'utiliser.' ?></div>
+        <?php unset($_SESSION['toggle_message']); ?>
+    <?php endif; ?>
+
     <?php if (isset($_SESSION['updated_message'])): ?>
         <div class="success">✅ Coupon modifié avec succès !</div>
         <?php unset($_SESSION['updated_message']); ?>

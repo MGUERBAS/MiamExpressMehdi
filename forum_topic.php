@@ -75,6 +75,9 @@ require_once __DIR__ . '/moderation_helper.php';
 define('FH_FORUM_UPLOAD_DIR', __DIR__ . '/uploads/forum');
 define('FH_FORUM_UPLOAD_WEB', 'uploads/forum');
 
+// Durée pendant laquelle on peut modifier son message (en secondes)
+define('FH_FORUM_DELAI_MODIF', 900);
+
 function truncate_words(string $text, int $max_words = 6): string {
     $words = preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY);
     if (count($words) <= $max_words) return $text;
@@ -332,6 +335,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax']) && isset($_PO
   exit;
 }
 
+// Endpoint AJAX modification de son propre message (15 minutes après l'envoi)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax']) && isset($_POST['edit_message_ajax'])) {
+  header('Content-Type: application/json; charset=utf-8');
+  $uid_edit = (int) $_SESSION['user_id'];
+  if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) {
+    echo json_encode(['success' => false, 'error' => 'Jeton CSRF invalide']);
+    exit;
+  }
+  $rl = fh_check_rate_limit($conn, $uid_edit, 'forum_edit', 10, 60);
+  if (!$rl['allowed']) {
+    echo json_encode(['success' => false, 'error' => "⏳ Trop de modifications ! Réessaie dans " . fh_format_attente($rl['attendre']) . "."]);
+    exit;
+  }
+
+  $mid = (int) ($_POST['message_id'] ?? 0);
+  $contenu = is_string($_POST['contenu'] ?? null) ? trim($_POST['contenu']) : '';
+
+  // Le délai est calculé par la base, jamais par le navigateur
+  $stmt = $conn->prepare("
+      SELECT fm.user_id, fm.contenu, fm.auteur_supprime, ft.verrouille,
+             (fm.date_message > NOW() - INTERVAL " . FH_FORUM_DELAI_MODIF . " SECOND) AS modifiable,
+             (SELECT COUNT(*) FROM forum_message_images fmi WHERE fmi.message_id = fm.message_id) AS nb_images
+      FROM forum_messages fm
+      JOIN forum_topics ft ON ft.topic_id = fm.topic_id
+      WHERE fm.message_id = ?
+  ");
+  $stmt->execute([$mid]);
+  $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+  $erreur = '';
+  if (!$row || (int) $row['user_id'] !== $uid_edit || $row['auteur_supprime']) {
+    $erreur = 'Non autorisé';
+  } elseif (!$row['modifiable']) {
+    $erreur = 'Trop tard : un message est modifiable pendant 15 minutes seulement.';
+  } elseif ($row['verrouille'] && !fh_is_admin($conn)) {
+    $erreur = 'Ce sujet est verrouillé';
+  } elseif ($contenu === '' && (int) $row['nb_images'] === 0) {
+    $erreur = 'Le message est vide';
+  } elseif (mb_strlen($contenu) > 2000) {
+    $erreur = 'Message trop long (2000 caractères max).';
+  } elseif ($contenu !== '' && fh_est_contenu_bloque($conn, $uid_edit, 'forum_message', $contenu)) {
+    $erreur = "⛔ Ce message a été précédemment supprimé par un administrateur pour non-respect des règles. Tu ne peux pas le republier pour le moment.";
+  }
+  if ($erreur !== '') {
+    echo json_encode(['success' => false, 'error' => $erreur]);
+    exit;
+  }
+
+  // Les retours à la ligne peuvent arriver en \r\n ou \n : ce n'est pas une modification
+  $change = str_replace("\r\n", "\n", $contenu) !== str_replace("\r\n", "\n", $row['contenu']);
+  if ($change) {
+    $conn->prepare("UPDATE forum_messages SET contenu = ?, modifie = 1, date_modification = NOW() WHERE message_id = ? AND user_id = ?")
+      ->execute([$contenu, $mid, $uid_edit]);
+  }
+  echo json_encode(['success' => true, 'change' => $change, 'contenu' => htmlspecialchars($contenu, ENT_QUOTES, 'UTF-8')]);
+  exit;
+}
+
 // Endpoint AJAX suppression de message
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax']) && isset($_POST['delete_message_ajax'])) {
   header('Content-Type: application/json; charset=utf-8');
@@ -374,6 +435,7 @@ if (isset($_GET['poll']) && $_GET['poll'] === '1' && isset($_GET['last_message_i
   $is_admin_poll = fh_is_admin($conn);
   $topic_id_poll = (int) ($_GET['topic_id'] ?? 0);
   $last_id = (int) ($_GET['last_message_id'] ?? 0);
+  $maintenant = (int) $conn->query("SELECT UNIX_TIMESTAMP()")->fetchColumn();
   if (!$topic_id_poll) {
     echo json_encode(['error' => 'invalid_topic']);
     exit;
@@ -433,7 +495,15 @@ if (isset($_GET['poll']) && $_GET['poll'] === '1' && isset($_GET['last_message_i
   $stmt_all_ids->execute([$topic_id_poll]);
   $all_message_ids = $stmt_all_ids->fetchAll(PDO::FETCH_COLUMN);
   
-  echo json_encode(['success' => true, 'messages' => $out, 'all_message_ids' => $all_message_ids]);
+  // Messages modifiés depuis la dernière vérification
+  $stmt_modifs = $conn->prepare("SELECT message_id, contenu FROM forum_messages WHERE topic_id = ? AND modifie = 1 AND date_modification >= FROM_UNIXTIME(?)");
+  $stmt_modifs->execute([$topic_id_poll, max(0, (int) ($_GET['modifs_depuis'] ?? $maintenant))]);
+  $modifies = [];
+  foreach ($stmt_modifs->fetchAll(PDO::FETCH_ASSOC) as $m) {
+    $modifies[] = ['message_id' => (int) $m['message_id'], 'contenu' => htmlspecialchars($m['contenu'], ENT_QUOTES, 'UTF-8')];
+  }
+
+  echo json_encode(['success' => true, 'messages' => $out, 'all_message_ids' => $all_message_ids, 'modifies' => $modifies, 'maintenant' => $maintenant]);
   exit;
 }
 
@@ -525,9 +595,13 @@ if (isset($_POST['delete_message']) && ($connected || $is_admin)) {
   }
 }
 
+// Heure de la base au chargement (point de départ pour suivre les modifications en direct)
+$heure_page = (int) $conn->query("SELECT UNIX_TIMESTAMP()")->fetchColumn();
+
 // Récupérer les messages
 $stmt = $conn->prepare("
     SELECT fm.*, fm.auteur_supprime,
+           TIMESTAMPDIFF(SECOND, NOW(), fm.date_message + INTERVAL " . FH_FORUM_DELAI_MODIF . " SECOND) AS reste_modif,
            COALESCE(u.nom_user, 'Utilisateur supprimé') AS nom_user,
            pm.contenu AS parent_contenu,
            COALESCE(pu.nom_user, 'Utilisateur supprimé') AS parent_nom_user
@@ -697,9 +771,13 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
                     <div class="bubble-content"><?= render_forum_message($msg['contenu']) ?></div>
                     <?php endif; ?>
                     <?php if ($msg['modifie']): ?>
-                      <div class="bubble-footer"><span class="bubble-edited">✏️</span></div>
+                      <div class="bubble-footer"><span class="bubble-edited">✏️ modifié</span></div>
                     <?php endif; ?>
                   </div>
+                  <?php if ($is_own && (int) $msg['reste_modif'] > 0 && (!$topic['verrouille'] || $is_admin)): ?>
+                    <button type="button" class="btn-edit-tiny btn-action-hover" title="Modifier"
+                      data-edit-id="<?= (int) $msg['message_id'] ?>" data-reste="<?= (int) $msg['reste_modif'] ?>">✏️</button>
+                  <?php endif; ?>
                   <?php if (!(!$msg['auteur_supprime'] && $msg['user_id'] == $topic['user_id'] && $index === 0)): ?>
                     <?php if ($connected && ($msg['user_id'] == $uid || $is_admin)): ?>
                       <button type="button" class="btn-delete-tiny btn-action-hover"
@@ -1125,6 +1203,11 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
           ? `<button type="button" class="btn-delete-tiny btn-action-hover" onclick="deleteMessage(${message.message_id})">🗑️</button>`
           : '';
 
+      // Bouton modifier (seulement sur nos propres messages)
+      const editBtn = isOwn
+          ? `<button type="button" class="btn-edit-tiny btn-action-hover" title="Modifier" data-edit-id="${parseInt(message.message_id, 10)}" data-reste="<?= FH_FORUM_DELAI_MODIF ?>">✏️</button>`
+          : '';
+
       // Images jointes — affichées sous la référence de réponse, au-dessus du texte
       let imagesHtml = '';
       if (message.images && message.images.length > 0) {
@@ -1148,7 +1231,9 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
                   ${parentHtml}
                   ${imagesHtml}
                   ${contentHtml}
+                  ${message.modifie ? MENTION_MODIFIE : ''}
               </div>
+              ${editBtn}
               ${deleteBtn}
           </div>`;
 
@@ -1171,6 +1256,7 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
       }
 
       wrapper.style.animation = 'fadeIn 0.3s ease';
+      programmerFinModif(wrapper.querySelector('[data-edit-id]'));
       clearReplyTarget();
     }
 
@@ -1185,6 +1271,101 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
       return String(text ?? '')
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    // ---- Modification de son message (15 minutes après l'envoi) ----
+    const MENTION_MODIFIE = '<div class="bubble-footer"><span class="bubble-edited">✏️ modifié</span></div>';
+
+    // Remplace le texte d'une bulle (contenu déjà échappé côté serveur) et ajoute la mention « modifié »
+    function majMessage(messageId, contenu) {
+      const bubble = document.querySelector(`.message-bubble[data-message-id="${messageId}"]`);
+      if (!bubble || bubble.classList.contains('en-modification')) return;
+      let zone = bubble.querySelector('.bubble-content');
+      if (!contenu) {
+        zone?.remove();
+      } else {
+        if (!zone) {
+          zone = document.createElement('div');
+          zone.className = 'bubble-content';
+          bubble.insertBefore(zone, bubble.querySelector('.bubble-footer'));
+        }
+        zone.innerHTML = linkify(contenu);
+      }
+      if (!bubble.querySelector('.bubble-footer')) bubble.insertAdjacentHTML('beforeend', MENTION_MODIFIE);
+    }
+
+    // Retire le bouton ✏️ quand les 15 minutes sont passées
+    function programmerFinModif(btn) {
+      if (btn) setTimeout(() => btn.remove(), parseInt(btn.dataset.reste, 10) * 1000);
+    }
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-edit-id]');
+      if (btn) modifierMessage(btn.dataset.editId);
+    });
+
+    function modifierMessage(messageId) {
+      const bubble = document.querySelector(`.message-bubble[data-message-id="${messageId}"]`);
+      if (!bubble || bubble.classList.contains('en-modification')) return;
+      const zone = bubble.querySelector('.bubble-content');
+      bubble.classList.add('en-modification');
+
+      const boite = document.createElement('div');
+      boite.className = 'edit-box';
+      boite.innerHTML = `
+          <textarea class="edit-textarea" maxlength="2000"></textarea>
+          <div class="edit-actions">
+              <button type="button" class="edit-annuler">Annuler</button>
+              <button type="button" class="edit-enregistrer">Enregistrer</button>
+          </div>`;
+      const champ = boite.querySelector('textarea');
+      const btnEnregistrer = boite.querySelector('.edit-enregistrer');
+      champ.value = zone ? zone.textContent : '';
+      bubble.appendChild(boite);
+      adjustHeight(champ);
+      champ.addEventListener('input', () => adjustHeight(champ));
+      champ.focus();
+      champ.setSelectionRange(champ.value.length, champ.value.length);
+
+      const fermer = () => {
+        boite.remove();
+        bubble.classList.remove('en-modification');
+      };
+
+      const enregistrer = async () => {
+        if (btnEnregistrer.disabled) return;
+        btnEnregistrer.disabled = true;
+        const formData = new FormData();
+        formData.append('ajax', '1');
+        formData.append('edit_message_ajax', '1');
+        formData.append('message_id', messageId);
+        formData.append('contenu', champ.value.trim());
+        const csrfElEdit = document.querySelector('input[name="csrf_token"]');
+        if (csrfElEdit) formData.append('csrf_token', csrfElEdit.value);
+
+        try {
+          const response = await fetch(window.location.href, { method: 'POST', body: formData });
+          const data = await response.json();
+          if (data.success) {
+            fermer();
+            if (data.change) majMessage(messageId, data.contenu);
+          } else {
+            alert(data.error || 'Erreur lors de la modification');
+          }
+        } catch (err) {
+          console.error('Erreur modification:', err);
+          alert('Erreur de connexion');
+        } finally {
+          btnEnregistrer.disabled = false;
+        }
+      };
+
+      btnEnregistrer.addEventListener('click', enregistrer);
+      boite.querySelector('.edit-annuler').addEventListener('click', fermer);
+      champ.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.ctrlKey) enregistrer();
+        if (e.key === 'Escape') fermer();
+      });
     }
 
     // ---- Suppression AJAX (temps réel, sans rechargement) ----
@@ -1272,6 +1453,7 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
 
     // ---- Polling temps réel : récupère les nouveaux messages toutes les 3 secondes ----
     let lastMessageId = <?php echo (int) $last_msg_id; ?>;
+    let derniereVerif = <?= $heure_page ?>; // heure de la base, pour retrouver les messages modifiés
     let pollingActive = true;
     let pollingTimer = null;
     let knownMessageIds = new Set();
@@ -1279,7 +1461,7 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
     async function pollNewMessages() {
       if (!pollingActive) return;
       try {
-        const url = `forum_topic.php?topic_id=<?= (int) $topic_id ?>&poll=1&last_message_id=${lastMessageId}`;
+        const url = `forum_topic.php?topic_id=<?= (int) $topic_id ?>&poll=1&last_message_id=${lastMessageId}&modifs_depuis=${derniereVerif}`;
         const response = await fetch(url);
         const data = await response.json();
 
@@ -1315,6 +1497,10 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
             }
           }
 
+          // ── Mettre à jour les messages modifiés ──
+          (data.modifies || []).forEach(m => majMessage(m.message_id, m.contenu));
+          if (data.maintenant) derniereVerif = data.maintenant;
+
           // ── Ajouter les nouveaux messages ──
           if (data.messages && data.messages.length > 0) {
             const container = document.getElementById('messages-container');
@@ -1340,6 +1526,9 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+      // Retirer chaque bouton ✏️ à la fin de son délai
+      document.querySelectorAll('[data-edit-id]').forEach(programmerFinModif);
+
       // Initialiser knownMessageIds avec les IDs des messages actuels affichés
       document.querySelectorAll('.message-bubble[data-message-id]').forEach(bubble => {
         knownMessageIds.add(bubble.dataset.messageId);
