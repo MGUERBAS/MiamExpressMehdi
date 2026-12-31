@@ -529,26 +529,36 @@ span[id="profil"] {
     transform: scale(1.06);
 }
 
+/* Pendant la modification, la bulle garde son fond orange */
+.message-bubble.en-modification {
+    padding: 0.5rem;
+}
+
 .message-bubble.en-modification .bubble-content,
 .message-bubble.en-modification .bubble-footer {
     display: none;
 }
 
 .edit-box {
-    width: 340px;
-    max-width: 65vw;
+    width: fit-content;
+    min-width: 165px;
+    max-width: min(400px, 65vw);
 }
 
+/* Zone transparente à bordure rouge */
 .edit-textarea {
     display: block;
-    width: 100%;
+    width: 260px;
+    min-width: 100%;
+    max-width: 100%;
     max-height: 180px;
     margin: 0;
-    padding: 0.5rem 0.7rem;
-    border: none;
-    border-radius: 0.6rem;
-    background: rgba(255, 255, 255, 0.9);
-    color: #333;
+    padding: 0.45rem 0.7rem;
+    border: 2px solid rgba(214, 48, 48, 0.55);
+    border-radius: 0.8rem;
+    background: rgba(255, 255, 255, 0.28);
+    box-shadow: none;
+    color: #fff;
     font-family: 'HSR', sans-serif;
     font-size: 0.88rem;
     line-height: 1.3;
@@ -557,32 +567,141 @@ span[id="profil"] {
     box-sizing: border-box;
 }
 
+.edit-textarea:focus {
+    outline: none;
+    border-color: #d63030;
+    background: rgba(255, 255, 255, 0.34);
+    box-shadow: 0 0 8px rgba(214, 48, 48, 0.3);
+}
+
+/* La zone suit la taille du texte (largeur fixe de 260px sur les navigateurs plus anciens) */
+@supports (field-sizing: content) {
+    .edit-textarea {
+        field-sizing: content;
+        width: auto;
+        height: auto !important;
+    }
+}
+
 .edit-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 0.4rem;
-    margin-top: 0.4rem;
+    gap: 0.35rem;
+    margin-top: 0.35rem;
 }
 
 .edit-actions button {
-    padding: 0.3rem 0.8rem;
+    padding: 0.25rem 0.65rem;
     border-radius: 0.6rem;
-    font-size: 0.8rem;
+    font-size: 0.76rem;
 }
 
 .edit-annuler {
-    background: rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+}
+
+.edit-annuler:hover {
+    background: rgba(255, 255, 255, 0.28);
     color: #fff;
 }
 
 .edit-enregistrer {
-    background: #fff;
-    color: #ff6b6b;
+    background: rgba(255, 255, 255, 0.34);
+    color: #fff;
 }
 
 .edit-enregistrer:hover {
-    background: #fff3f0;
-    color: #e05555;
+    background: rgba(255, 255, 255, 0.48);
+    color: #fff;
+}
+
+/* ── Signalement d'un message (clic droit) ── */
+.menu-signalement {
+    position: fixed;
+    z-index: 9000;
+    padding: 0.35rem;
+    border-radius: 0.8rem;
+    background: rgba(255, 255, 255, 0.75);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 107, 107, 0.3);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+    font-family: 'HSR', sans-serif;
+    animation: fadeIn 0.15s ease;
+}
+
+.menu-signalement button {
+    padding: 0.35rem 0.8rem;
+    border-radius: 0.6rem;
+    font-size: 0.82rem;
+}
+
+.menu-signalement .btn-signaler,
+.menu-signalement .signal-envoyer {
+    background: rgba(255, 107, 107, 0.18);
+    color: #d04545;
+}
+
+.menu-signalement .btn-signaler:hover,
+.menu-signalement .signal-envoyer:hover {
+    background: rgba(255, 107, 107, 0.35);
+}
+
+.menu-signalement .signal-annuler {
+    background: rgba(120, 120, 120, 0.15);
+    color: #666;
+}
+
+.menu-signalement .signal-annuler:hover {
+    background: rgba(120, 120, 120, 0.28);
+}
+
+.menu-signalement textarea {
+    display: block;
+    width: 230px;
+    margin: 0;
+    padding: 0.5rem 0.7rem;
+    border: 2px solid rgba(255, 107, 107, 0.3);
+    border-radius: 0.7rem;
+    background: rgba(255, 255, 255, 0.6);
+    box-shadow: none;
+    font-family: 'HSR', sans-serif;
+    font-size: 0.85rem;
+    resize: none;
+    box-sizing: border-box;
+}
+
+.menu-signalement textarea:focus {
+    outline: none;
+    border-color: #ff6b6b;
+}
+
+.menu-signalement-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    margin-top: 0.35rem;
+}
+
+.menu-signalement-info {
+    max-width: 260px;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.85rem;
+    color: #333;
+}
+
+.bubble-wrapper.other .message-bubble {
+    -webkit-touch-callout: none;
+}
+
+/* Message ouvert depuis un signalement */
+.message-cible {
+    animation: messageCible 3s ease;
+}
+
+@keyframes messageCible {
+    0%, 70% { box-shadow: 0 0 0 4px rgba(255, 107, 107, 0.6); }
+    100% { box-shadow: 0 0 0 4px rgba(255, 107, 107, 0); }
 }
 
 /* ── Encart de réponse — intégré dans la bulle ───────────── */

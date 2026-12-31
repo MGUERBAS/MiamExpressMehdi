@@ -24,7 +24,14 @@ function parse_signalement_sujet(string $sujet): array
         $avis_id = (int) $m[1];
     if (preg_match('/\[resto_id:(\d+)\]/', $sujet, $m))
         $resto_id = (int) $m[1];
-    return ['avis_id' => $avis_id, 'resto_id' => $resto_id];
+    // Signalement d'un message du forum : [forum_msg:X][topic_id:Y] …
+    $forum_msg = null;
+    $topic_id = null;
+    if (preg_match('/^\[forum_msg:(\d+)\]\[topic_id:(\d+)\]/', $sujet, $m)) {
+        $forum_msg = (int) $m[1];
+        $topic_id = (int) $m[2];
+    }
+    return ['avis_id' => $avis_id, 'resto_id' => $resto_id, 'forum_msg' => $forum_msg, 'topic_id' => $topic_id];
 }
 
 // Traitement des actions
@@ -443,7 +450,14 @@ $messages_non_lus = $count_stmt->fetchColumn();
                                 <div style="margin:0.8rem 0 0.5rem;padding:0.9rem 1.1rem;
                                         background:rgba(255,107,107,0.08);border-left:4px solid #ff6b6b;
                                         border-radius:0.8rem;font-size:0.88rem;color:#555;">
-                                    <strong style="color:#cc3333;">🚩 Signalement d'avis</strong>
+                                    <strong style="color:#cc3333;">🚩 Signalement <?= $sig['forum_msg'] ? "d'un message du forum" : "d'avis" ?></strong>
+                                    <?php if ($sig['forum_msg']): ?>
+                                        &nbsp;—&nbsp;
+                                        <a href="forum_topic.php?topic_id=<?= $sig['topic_id'] ?>#message-<?= $sig['forum_msg'] ?>"
+                                            target="_blank" style="color:#ff6b6b;font-weight:700;text-decoration:none;">
+                                            👁️ Voir le message signalé
+                                        </a>
+                                    <?php endif; ?>
                                     <?php if ($sig['avis_id'] && $sig['resto_id']): ?>
                                         &nbsp;—&nbsp;
                                         <a href="menu.php?restaurant_id=<?= $sig['resto_id'] ?>#comment-<?= $sig['avis_id'] ?>"

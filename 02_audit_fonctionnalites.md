@@ -1,6 +1,6 @@
 # Fonctionnalités de FoodHub
 
-> **Mise à jour : 28/12/2026** (version 3.5.0), d'après le code et la structure de la base de données.
+> **Mise à jour : 31/12/2026** (version 3.5.0), d'après le code et la structure de la base de données.
 
 Projet PHP procédural (BTS SIO) simulant une plateforme de commande de repas en ligne
 multi-restaurants, avec comptes client/propriétaire, administration, panier, paiement simulé,
@@ -220,6 +220,8 @@ avis et forum.
 - Limites : 7 messages par minute, 3 sujets par 10 minutes, 2000 caractères par réponse.
 - Suppression par l'auteur ou un administrateur. Un message supprimé par un administrateur ne peut pas être
   republié pendant 72 h.
+- **Signalement** du message d'un autre par clic droit (appui long sur mobile), avec une raison facultative.
+  Les signalements d'un message supprimé sont classés automatiquement.
 - Administrateur : épingler, verrouiller ou supprimer un sujet.
 - Widget de notifications sur les pages du site, désactivable dans les paramètres.
 - Aperçu de lien pour Discord, WhatsApp, etc.
@@ -346,7 +348,6 @@ avis et forum.
 
 ### Avis, forum et statistiques
 - La note et la photo d'un avis ne sont pas modifiables. Il n'est pas nécessaire d'avoir commandé pour donner un avis.
-- Les messages du forum ne sont pas signalables.
 - Statistiques : le graphique des commandes est limité aux 7 derniers jours.
 
 ### Technique

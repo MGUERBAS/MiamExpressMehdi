@@ -1,6 +1,6 @@
 # Arborescence du projet FoodHub
 
-> **Mise à jour : 28/12/2026**, d'après la liste réelle des fichiers du projet.
+> **Mise à jour : 31/12/2026**, d'après la liste réelle des fichiers du projet.
 >
 > Les éléments marqués `(*)` ne figurent pas dans cette liste, mais ils sont utilisés par le code
 > ou présents sur le serveur (dossiers générés, fichiers cachés, vidéos).
@@ -144,6 +144,7 @@ foodhub/  (racine du site, ~/www sur AlwaysData)
 │  ── Forum et notifications ──
 ├── forum.php                         # Liste des sujets
 ├── forum_topic.php / forum_topic.css # Discussion
+├── signaler_message_forum.php        # Signaler un message du forum
 ├── widget_notifs_forum.php           # Widget de notifications du forum
 ├── get_forum_notifs.php              # Données du widget
 ├── marquer_notifs_forum_lues.php

@@ -484,6 +484,11 @@ $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
               ? "menu.php?restaurant_id={$resto_id_sig}#comment-{$avis_id_sig}"
               : null;
 
+          // Signalement d'un message du forum : lien direct vers le message
+          if (!$lien_sig && preg_match('/^\[forum_msg:(\d+)\]\[topic_id:(\d+)\]/', $sig['sujet'], $m)) {
+            $lien_sig = "forum_topic.php?topic_id=" . (int)$m[2] . "#message-" . (int)$m[1];
+          }
+
           echo "<div class='resto-card-container' style='border-left-color:#ff6b6b; margin-bottom: 1.2rem; background:rgba(255,107,107,0.07);'>";
           echo "<div class='notif-head'>";
           echo "<h3 style='color:#c0392b;'>🚩 De : " . htmlspecialchars($sig['nom']) . "</h3>";

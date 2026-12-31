@@ -112,6 +112,17 @@ function fh_delete_forum_message_images(PDO $conn, int $message_id): void {
     }
 }
 
+/**
+ * Classe les signalements d'un message qui vient d'être supprimé : ils n'ont plus lieu d'être.
+ */
+function fh_classer_signalements_forum(PDO $conn, int $message_id): void {
+    $conn->prepare("
+        UPDATE messages_admin SET reponse_admin = 'Message supprimé', lu = 1
+        WHERE type_message = 'signalement' AND sujet LIKE ?
+          AND (reponse_admin IS NULL OR reponse_admin = '')
+    ")->execute(['[forum_msg:' . $message_id . ']%']);
+}
+
 function render_forum_message(string $text): string {
     $safe = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
     $safe = preg_replace(
@@ -416,6 +427,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax']) && isset($_PO
     }
     fh_delete_forum_message_images($conn, $mid);
     $conn->prepare("DELETE FROM forum_messages WHERE message_id = ?")->execute([$mid]);
+    fh_classer_signalements_forum($conn, $mid);
     $conn->prepare("UPDATE forum_topics SET nb_reponses = GREATEST(0, nb_reponses - 1) WHERE topic_id = ?")->execute([$row['topic_id']]);
     echo json_encode(['success' => true]);
   } else {
@@ -558,6 +570,7 @@ if ($is_admin && isset($_POST['admin_action'])) {
     $stmt_ids->execute([$topic_id]);
     foreach ($stmt_ids->fetchAll(PDO::FETCH_COLUMN) as $mid_cleanup) {
       fh_delete_forum_message_images($conn, (int)$mid_cleanup);
+      fh_classer_signalements_forum($conn, (int)$mid_cleanup);
     }
     $conn->prepare("DELETE FROM forum_topics WHERE topic_id = ?")->execute([$topic_id]);
     header('Location: forum.php');
@@ -589,6 +602,7 @@ if (isset($_POST['delete_message']) && ($connected || $is_admin)) {
       }
       fh_delete_forum_message_images($conn, $message_id);
       $conn->prepare("DELETE FROM forum_messages WHERE message_id = ?")->execute([$message_id]);
+      fh_classer_signalements_forum($conn, $message_id);
       $conn->prepare("UPDATE forum_topics SET nb_reponses = nb_reponses - 1 WHERE topic_id = ?")->execute([$topic_id]);
       $message = "✅ Message supprimé.";
     }
@@ -1368,6 +1382,118 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
       });
     }
 
+    // ---- Signalement d'un message : clic droit sur la bulle (appui long sur mobile) ----
+    let menuSignalement = null;
+
+    function fermerMenuSignalement() {
+      menuSignalement?.remove();
+      menuSignalement = null;
+    }
+
+    // Place le menu au point cliqué sans le laisser sortir de l'écran
+    function placerMenuSignalement(x, y) {
+      const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+      const taille = menuSignalement.getBoundingClientRect();
+      menuSignalement.style.left = Math.max(8, Math.min(x, window.innerWidth - taille.width - 8)) / zoom + 'px';
+      menuSignalement.style.top = Math.max(8, Math.min(y, window.innerHeight - taille.height - 8)) / zoom + 'px';
+    }
+
+    function ouvrirMenuSignalement(messageId, x, y) {
+      fermerMenuSignalement();
+      menuSignalement = document.createElement('div');
+      menuSignalement.className = 'menu-signalement';
+      menuSignalement.innerHTML = '<button type="button" class="btn-signaler">🚩 Signaler</button>';
+      document.body.appendChild(menuSignalement);
+      placerMenuSignalement(x, y);
+      menuSignalement.querySelector('.btn-signaler').addEventListener('click', () => demanderRaison(messageId, x, y));
+    }
+
+    function demanderRaison(messageId, x, y) {
+      menuSignalement.innerHTML = `
+          <textarea maxlength="500" rows="2" placeholder="Raison (facultatif)"></textarea>
+          <div class="menu-signalement-actions">
+              <button type="button" class="signal-annuler">Annuler</button>
+              <button type="button" class="signal-envoyer">Envoyer</button>
+          </div>`;
+      placerMenuSignalement(x, y);
+      const menu = menuSignalement;
+      const champ = menu.querySelector('textarea');
+      const btnEnvoyer = menu.querySelector('.signal-envoyer');
+      champ.focus();
+      menu.querySelector('.signal-annuler').addEventListener('click', fermerMenuSignalement);
+
+      btnEnvoyer.addEventListener('click', async () => {
+        btnEnvoyer.disabled = true;
+        const formData = new FormData();
+        formData.append('message_id', messageId);
+        formData.append('raison', champ.value.trim());
+        const csrfElSig = document.querySelector('input[name="csrf_token"]');
+        if (csrfElSig) formData.append('csrf_token', csrfElSig.value);
+
+        let texte;
+        try {
+          const response = await fetch('signaler_message_forum.php', { method: 'POST', body: formData });
+          const data = await response.json();
+          texte = data.success ? '✅ Merci, le message a été signalé.' : '⚠️ ' + (data.error || 'Erreur lors du signalement');
+        } catch (err) {
+          console.error('Erreur signalement:', err);
+          texte = '⚠️ Erreur de connexion';
+        }
+        menu.textContent = texte;
+        menu.classList.add('menu-signalement-info');
+        setTimeout(() => { if (menuSignalement === menu) fermerMenuSignalement(); }, 2500);
+      });
+    }
+
+    // Seulement sur les messages des autres. Le menu normal du navigateur reste sur les liens,
+    // les images et le texte sélectionné (pour pouvoir copier).
+    function bulleSignalable(cible) {
+      if (cible.closest('a, img')) return null;
+      return cible.closest('.bubble-wrapper.other .message-bubble');
+    }
+
+    document.addEventListener('contextmenu', (e) => {
+      const bubble = bulleSignalable(e.target);
+      if (!bubble || String(window.getSelection())) return;
+      e.preventDefault();
+      ouvrirMenuSignalement(bubble.dataset.messageId, e.clientX, e.clientY);
+    });
+
+    // iPhone : pas d'événement « clic droit », on détecte l'appui long
+    let appuiLong = null;
+    let ouvertParAppui = false;
+    let finAppui = 0;
+    document.addEventListener('touchstart', (e) => {
+      const bubble = bulleSignalable(e.target);
+      if (!bubble || e.touches.length !== 1) return;
+      const { clientX, clientY } = e.touches[0];
+      appuiLong = setTimeout(() => {
+        if (menuSignalement) return;
+        ouvrirMenuSignalement(bubble.dataset.messageId, clientX, clientY);
+        ouvertParAppui = true;
+      }, 600);
+    }, { passive: true });
+    ['touchmove', 'touchend', 'touchcancel'].forEach(ev =>
+      document.addEventListener(ev, () => {
+        clearTimeout(appuiLong);
+        if (ouvertParAppui && ev !== 'touchmove') {
+          ouvertParAppui = false;
+          finAppui = Date.now();
+        }
+      }, { passive: true }));
+
+    // Fermeture : clic ailleurs, Échap ou défilement (sauf pendant la saisie de la raison)
+    document.addEventListener('mousedown', (e) => {
+      if (Date.now() - finAppui < 500) return; // doigt relâché après l'appui long
+      if (menuSignalement && !menuSignalement.contains(e.target)) fermerMenuSignalement();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') fermerMenuSignalement();
+    });
+    document.getElementById('messages-container')?.addEventListener('scroll', () => {
+      if (menuSignalement?.querySelector('.btn-signaler')) fermerMenuSignalement();
+    });
+
     // ---- Suppression AJAX (temps réel, sans rechargement) ----
     async function deleteMessage(messageId) {
       if (!confirm('Supprimer ce message ?')) return;
@@ -1542,6 +1668,17 @@ foreach ($stmt_imgs_all->fetchAll(PDO::FETCH_ASSOC) as $row_img) {
       if (csrfElInit) fd.append('csrf_token', csrfElInit.value);
       fetch('marquer_notifs_forum_lues.php', { method: 'POST', body: fd }).catch(() => {});
       
+      // Lien venant d'un signalement (#message-ID) : aller au message et le mettre en valeur
+      const cibleHash = location.hash.match(/^#message-(\d+)$/);
+      if (cibleHash) {
+        setTimeout(() => {
+          const bulleCible = document.querySelector(`.message-bubble[data-message-id="${cibleHash[1]}"]`);
+          if (!bulleCible) return;
+          bulleCible.scrollIntoView({ block: 'center' });
+          bulleCible.classList.add('message-cible');
+        }, 100);
+      }
+
       // Scroll vers le dernier message au chargement
       const messagesContainer = document.getElementById('messages-container');
       if (messagesContainer && messagesContainer.scrollHeight > 0) {
