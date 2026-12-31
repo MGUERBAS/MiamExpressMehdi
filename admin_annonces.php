@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
         exit;
     }
     $id = (int) ($_POST['annonce_id'] ?? 0);
-    $field = (string) ($_POST['field'] ?? ''); // 'titre' ou 'message'
+    $field = (string) ($_POST['field'] ?? ''); // 'titre', 'message', 'date_debut' ou 'date_fin'
     $value = trim((string) ($_POST['value'] ?? ''));
 
     if ($value === '') {
@@ -24,6 +24,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax'])) {
 
     if (($field === 'titre' && mb_strlen($value) > 255) || ($field === 'message' && mb_strlen($value) > 2000)) {
         echo json_encode(['success' => false, 'error' => 'Texte trop long (titre : 255 caractères max, message : 2000 max)']);
+        exit;
+    }
+
+    // Dates : format du champ datetime-local (AAAA-MM-JJTHH:MM), la fin doit rester après le début
+    if ($field === 'date_debut' || $field === 'date_fin') {
+        $date = DateTime::createFromFormat('!Y-m-d\TH:i', $value);
+        if (!$date || $date->format('Y-m-d\TH:i') !== $value) {
+            echo json_encode(['success' => false, 'error' => 'Date invalide']);
+            exit;
+        }
+        $stmt = $conn->prepare("SELECT date_debut, date_fin FROM annonces WHERE annonce_id = ?");
+        $stmt->execute([$id]);
+        $dates = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$dates) {
+            echo json_encode(['success' => false, 'error' => 'Annonce introuvable']);
+            exit;
+        }
+        $dates[$field] = $date->format('Y-m-d H:i:s');
+        if (strtotime($dates['date_fin']) <= strtotime($dates['date_debut'])) {
+            echo json_encode(['success' => false, 'error' => 'La date de fin doit être après la date de début']);
+            exit;
+        }
+        $stmt = $conn->prepare("UPDATE annonces SET date_debut = ?, date_fin = ? WHERE annonce_id = ?");
+        $stmt->execute([$dates['date_debut'], $dates['date_fin'], $id]);
+        echo json_encode(['success' => true, 'message' => 'Mise à jour réussie']);
         exit;
     }
 
@@ -197,13 +222,13 @@ if ($error && $_SERVER['REQUEST_METHOD'] !== 'POST') {
             ?>
             <tr class="<?= $is_active ? '' : 'inactive-annonce' ?>">
                 <td>
-                    <strong><?= htmlspecialchars($a['titre']) ?></strong>
+                    <div class="editable" data-id="<?= $a['annonce_id'] ?>" data-field="titre" title="Cliquez pour modifier" data-original="<?= htmlspecialchars($a['titre']) ?>"><?= htmlspecialchars($a['titre']) ?></div>
                 </td>
                 <td class="editable" data-id="<?= $a['annonce_id'] ?>" data-field="message" title="Cliquez pour modifier" data-original="<?= htmlspecialchars($a['message']) ?>">
                     <?= nl2br(htmlspecialchars($a['message'])) ?>
                 </td>
-                <td><?= date('d/m/Y H:i', strtotime($a['date_debut'])) ?></td>
-                <td><?= date('d/m/Y H:i', strtotime($a['date_fin'])) ?></td>
+                <td class="editable" data-id="<?= $a['annonce_id'] ?>" data-field="date_debut" title="Cliquez pour modifier" data-original="<?= date('Y-m-d\TH:i', strtotime($a['date_debut'])) ?>"><?= date('d/m/Y H:i', strtotime($a['date_debut'])) ?></td>
+                <td class="editable" data-id="<?= $a['annonce_id'] ?>" data-field="date_fin" title="Cliquez pour modifier" data-original="<?= date('Y-m-d\TH:i', strtotime($a['date_fin'])) ?>"><?= date('d/m/Y H:i', strtotime($a['date_fin'])) ?></td>
                 <td>
                     <?php if (!$a['actif']): ?>
                         <span class="status-badge inactive">Désactivé</span>
@@ -571,6 +596,23 @@ a.delete:hover {
     transform: translateX(-5px);
 }
 
+/* Titre et dates modifiables */
+.editable[data-field="titre"] {
+    font-weight: bold;
+}
+
+.editable[data-field="titre"] .editable-actions {
+    flex-wrap: wrap;
+}
+
+.editable[data-field^="date_"].editing {
+    z-index: 5;
+}
+
+.editable[data-field^="date_"] .editable-input {
+    width: 215px;
+}
+
 /* Responsive */
 @media (max-width: 1200px) {
     .admin-table {
@@ -617,6 +659,7 @@ a.delete:hover {
       let currentValue = this.dataset.original || this.innerText;
       const originalHtml = this.innerHTML;
       const isTextarea = field === 'message';
+      const isDate = field === 'date_debut' || field === 'date_fin';
 
       this.classList.add('editing');
       this.innerHTML = '';
@@ -624,7 +667,7 @@ a.delete:hover {
       const input = document.createElement(isTextarea ? 'textarea' : 'input');
       input.className = isTextarea ? 'editable-textarea' : 'editable-input';
       input.value = currentValue;
-      if (!isTextarea) input.type = 'text';
+      if (!isTextarea) input.type = isDate ? 'datetime-local' : 'text';
 
       const actionsDiv = document.createElement('div');
       actionsDiv.className = 'editable-actions';
@@ -686,6 +729,8 @@ a.delete:hover {
         })
         .then(data => {
           if (data.success) {
+            // Date modifiée : on recharge la page pour mettre à jour le statut et l'ordre
+            if (isDate) { location.href = 'admin_annonces.php'; return; }
             cell.classList.remove('editing');
             const displayText = htmlEscape(newValue).replace(/\n/g, '<br>');
             cell.innerHTML = displayText;
