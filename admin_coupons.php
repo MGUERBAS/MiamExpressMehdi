@@ -71,6 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $utilisation_max = !empty($_POST['utilisation_max']) ? $_POST['utilisation_max'] : NULL;
     $restaurant_id = !empty($_POST['restaurant_id']) ? $_POST['restaurant_id'] : NULL;
+    $coupon_id_modif = (int)($_POST['coupon_id'] ?? 0); // 0 = création
 
     // Validation des champs (jamais confiance au client, même côté admin)
     $dt_debut = DateTime::createFromFormat('Y-m-d H:i:s', $date_debut);
@@ -98,6 +99,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt_check->execute([(int)$restaurant_id]);
             if (!$stmt_check->fetchColumn()) {
                 $error = "❌ Restaurant introuvable.";
+            }
+        }
+    }
+
+    // Modification d'un coupon existant (le nombre d'utilisations n'est pas touché)
+    if ($error === "" && $coupon_id_modif > 0) {
+        try {
+            $stmt = $conn->prepare("SELECT 1 FROM coupons WHERE coupon_id = ?");
+            $stmt->execute([$coupon_id_modif]);
+            if (!$stmt->fetchColumn()) {
+                $error = "❌ Coupon introuvable.";
+            } else {
+                $stmt = $conn->prepare("UPDATE coupons SET code_reduction = ?, type = ?, valeur = ?, date_debut = ?, date_fin = ?, utilisation_max = ?, restaurant_id = ? WHERE coupon_id = ?");
+                $stmt->execute([$code, $type, $valeur, $date_debut, $date_fin, $utilisation_max, $restaurant_id, $coupon_id_modif]);
+                $_SESSION['updated_message'] = true;
+                header("Location: admin_coupons.php");
+                exit;
+            }
+        } catch (PDOException $e) {
+            // Erreur code déjà existant (duplicate entry)
+            if ($e->getCode() == 23000) {
+                $error = "❌ Ce code existe déjà.";
+            } else {
+                error_log('[admin_coupons] Erreur modification coupon: ' . $e->getMessage());
+                $error = "❌ Erreur serveur. Consulte les logs.";
             }
         }
     }
@@ -137,6 +163,30 @@ $restaurants = $stmt->fetchAll(PDO::FETCH_ASSOC);
 $stmt = $conn->query("SELECT * FROM coupons ORDER BY date_debut DESC");
 $coupons = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+/* Valeurs du formulaire : coupon à modifier (?modifier=ID), ou saisie à corriger après une erreur */
+$form = ['coupon_id' => 0, 'code' => '', 'type' => 'pourcentage', 'valeur' => '', 'date_debut' => '', 'date_fin' => '', 'utilisation_max' => '', 'restaurant_id' => ''];
+if ($error !== "") {
+    foreach ($form as $cle => $defaut) {
+        $form[$cle] = is_string($_POST[$cle] ?? null) ? $_POST[$cle] : $defaut;
+    }
+} elseif (isset($_GET['modifier'])) {
+    foreach ($coupons as $c) {
+        if ((int)$c['coupon_id'] === (int)$_GET['modifier']) {
+            $form = [
+                'coupon_id' => $c['coupon_id'],
+                'code' => $c['code_reduction'],
+                'type' => $c['type'],
+                'valeur' => $c['valeur'],
+                'date_debut' => date('Y-m-d\TH:i', strtotime($c['date_debut'])),
+                'date_fin' => date('Y-m-d\TH:i', strtotime($c['date_fin'])),
+                'utilisation_max' => $c['utilisation_max'] ?: '',
+                'restaurant_id' => $c['restaurant_id'] ?: '',
+            ];
+        }
+    }
+}
+$en_modification = (int)$form['coupon_id'] > 0;
+
 // Afficher l'erreur seulement si elle existe ET qu'on vient de faire un POST
 if ($error && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $error = "";
@@ -172,6 +222,11 @@ if ($error && $_SERVER['REQUEST_METHOD'] !== 'POST') {
         <?php unset($_SESSION['created_message']); ?>
     <?php endif; ?>
     
+    <?php if (isset($_SESSION['updated_message'])): ?>
+        <div class="success">✅ Coupon modifié avec succès !</div>
+        <?php unset($_SESSION['updated_message']); ?>
+    <?php endif; ?>
+
     <?php if ($error): ?>
         <div class="error"><?= htmlspecialchars($error) ?></div>
     <?php endif; ?>
@@ -182,41 +237,45 @@ if ($error && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     <?php endif; ?>
 
     <div class="admin-form">
-        <h3>Créer un nouveau coupon</h3>
+        <h3><?= $en_modification ? 'Modifier le coupon' : 'Créer un nouveau coupon' ?></h3>
 
         <form method="POST">
+            <input type="hidden" name="coupon_id" value="<?= (int)$form['coupon_id'] ?>">
             <?= fh_csrf_field() ?>
 
             <label>Code du coupon :</label>
-            <input type="text" name="code" required placeholder="ex: PROMO10">
+            <input type="text" name="code" required placeholder="ex: PROMO10" value="<?= htmlspecialchars($form['code']) ?>">
 
             <label>Type de réduction :</label>
             <select name="type">
                 <option value="pourcentage">Pourcentage (%)</option>
-                <option value="montant">Montant (€)</option>
+                <option value="montant" <?= $form['type'] === 'montant' ? 'selected' : '' ?>>Montant (€)</option>
             </select>
 
             <label>Valeur :</label>
-            <input type="number" step="0.01" name="valeur" required placeholder="ex: 10">
+            <input type="number" step="0.01" name="valeur" required placeholder="ex: 10" value="<?= htmlspecialchars($form['valeur']) ?>">
 
             <label>Date de début :</label>
-            <input type="datetime-local" name="date_debut" required>
+            <input type="datetime-local" name="date_debut" required value="<?= htmlspecialchars($form['date_debut']) ?>">
 
             <label>Date de fin :</label>
-            <input type="datetime-local" name="date_fin" required>
+            <input type="datetime-local" name="date_fin" required value="<?= htmlspecialchars($form['date_fin']) ?>">
 
             <label>Nombre max d'utilisations (optionnel) :</label>
-            <input type="number" name="utilisation_max" placeholder="Laisser vide pour illimité">
+            <input type="number" name="utilisation_max" placeholder="Laisser vide pour illimité" value="<?= htmlspecialchars($form['utilisation_max']) ?>">
 
             <label>Limiter à un restaurant :</label>
             <select name="restaurant_id">
                 <option value="">Tous les restaurants</option>
                 <?php foreach ($restaurants as $r): ?>
-                    <option value="<?= $r['restaurant_id'] ?>"><?= htmlspecialchars($r['nom_restaurant']) ?></option>
+                    <option value="<?= $r['restaurant_id'] ?>" <?= (int)$form['restaurant_id'] === (int)$r['restaurant_id'] ? 'selected' : '' ?>><?= htmlspecialchars($r['nom_restaurant']) ?></option>
                 <?php endforeach; ?>
             </select>
 
-            <button class="btn" type="submit">Créer le coupon</button>
+            <button class="btn" type="submit"><?= $en_modification ? 'Enregistrer les modifications' : 'Créer le coupon' ?></button>
+            <?php if ($en_modification): ?>
+                <a href="admin_coupons.php" style="margin-left: 1rem;">Annuler</a>
+            <?php endif; ?>
         </form>
     </div>
 
@@ -272,6 +331,7 @@ if ($error && $_SERVER['REQUEST_METHOD'] !== 'POST') {
                     <?php endif; ?>
                 </td>
                 <td>
+                    <a class="modifier-coupon" href="admin_coupons.php?modifier=<?= (int)$c['coupon_id'] ?>">Modifier</a>
                     <form method="POST" style="display:inline;">
                         <input type="hidden" name="toggle_coupon" value="<?= (int)$c['coupon_id'] ?>">
                         <?= fh_csrf_field() ?>
@@ -533,6 +593,21 @@ a.delete {
 a.delete:hover {
     color: #cc0000;
     text-decoration: underline;
+}
+
+.modifier-coupon {
+    display: inline-block;
+    padding: 10px 18px;
+    border-radius: 12px;
+    font-size: 13.33px;
+    font-weight: 600;
+    background: #ff9f43;
+    color: #fff;
+}
+
+.modifier-coupon:hover {
+    background: #e8892b;
+    color: #fff;
 }
 
 .back-link {
