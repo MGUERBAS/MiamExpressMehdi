@@ -166,9 +166,13 @@ avis et forum.
 - Utilisation de tout ou partie du solde FoodHub.
 - Débit du solde et changement de statut protégés contre la double validation.
 - Refusé pour une commande à régler à la livraison.
+- Bloqué si un restaurant de la commande est fermé, masqué ou en attente, ou si un plat n'est plus disponible.
+  Le client peut réessayer plus tard ou annuler sa commande.
 
 ### 6.4 Suivi (`suivi_commande.php`, `update_order_status.php`)
 - Statuts : `en_attente → en_preparation → en_livraison → livree`, ou `annulee`.
+- **Suivi en direct** : la page vérifie les statuts toutes les 10 secondes et se met à jour sans être rechargée.
+  Elle s'arrête quand l'onglet est caché ou quand il n'y a plus de commande en cours.
 - Seul un propriétaire concerné ou un administrateur peut faire avancer une commande.
 - Une commande par carte non payée ne peut pas avancer. Le client peut **reprendre le paiement** depuis le suivi.
 - Le client peut annuler tant que la commande est en attente ou en préparation :
@@ -249,12 +253,12 @@ avis et forum.
 | `admin_users.php` | Désactiver, réactiver ou supprimer un compte, historique des 20 dernières actions |
 | `admin_restaurants.php` | Rechercher, masquer, remettre en ligne ou supprimer un restaurant, historique des 20 dernières actions |
 | `admin_messages.php` | Lire, filtrer, supprimer et répondre aux messages |
-| `admin_coupons.php` | Créer, activer/désactiver et supprimer des codes de réduction |
-| `admin_annonces.php` | Créer et supprimer des annonces, modifier leur message |
+| `admin_coupons.php` | Créer, modifier, activer/désactiver et supprimer des codes de réduction |
+| `admin_annonces.php` | Créer et supprimer des annonces, modifier leur titre, leur message et leurs dates en cliquant dessus |
 | `admin_maintenance.php` | Activer ou désactiver la maintenance |
 | `notifications.php` | Valider ou refuser un restaurant, voir ou ignorer un signalement |
 
-- Les actions sur les comptes, les restaurants et les coupons (sauf la création d'un coupon) sont enregistrées
+- Les actions sur les comptes, les restaurants et les coupons (sauf la création et la modification d'un coupon) sont enregistrées
   dans `admin_actions`.
 
 ### Gestion des restaurants (`admin_restaurants.php`)
@@ -326,9 +330,7 @@ avis et forum.
 ### Commandes
 - Une commande passée dans plusieurs restaurants a un seul statut : un propriétaire qui la fait avancer
   la fait avancer pour tous.
-- La page de suivi ne se met pas à jour toute seule : le client doit la recharger pour voir le nouveau statut.
 - Le client n'est pas notifié du passage en préparation après un paiement par carte (il vient de payer).
-- Une commande par carte peut être payée plus tard même si le restaurant a fermé entre-temps.
 - Les commandes passées avant le 27/12/2026 n'ont pas d'adresse enregistrée : l'adresse actuelle du profil est utilisée.
 - Le solde FoodHub ne peut pas être utilisé avec le paiement à la livraison.
 - PayPal est prévu dans le code et la base, mais pas proposé dans le panier.
@@ -339,7 +341,7 @@ avis et forum.
   (sauf contenu suspect) ou la photo d'un plat.
 - Le rôle `admin` ne se donne que dans la base de données, y compris pour le premier compte d'une nouvelle
   installation.
-- Annonces : ni modification du titre et des dates, ni bouton pour les désactiver. Coupons : pas de modification.
+- Annonces : pas de bouton pour les désactiver.
 
 ### Avis, forum et statistiques
 - La note et la photo d'un avis ne sont pas modifiables. Il n'est pas nécessaire d'avoir commandé pour donner un avis.
