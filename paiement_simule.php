@@ -29,7 +29,7 @@ $solde_max_utilisable = min($solde_actuel, (float)$commande['montant_total']);
 
 // Items avec restaurant_id
 $stmt = $conn->prepare("
-    SELECT cp.*, pl.nom_plat, pl.restaurant_id, r.nom_restaurant
+    SELECT cp.*, pl.nom_plat, pl.disponible, pl.restaurant_id, r.nom_restaurant, r.verified, r.ouvert
     FROM commande_plats cp 
     JOIN plats pl ON cp.plat_id = pl.plat_id
     JOIN restaurants r ON pl.restaurant_id = r.restaurant_id
@@ -51,11 +51,27 @@ foreach ($items as $it) {
     }
 }
 
+// Entre la commande et le paiement, un restaurant a pu fermer ou être masqué, ou un plat devenir indisponible
+$commande_bloquee = '';
+foreach ($items as $it) {
+    if (!(int)$it['verified'] || !(int)$it['ouvert']) {
+        $commande_bloquee = "« " . $it['nom_restaurant'] . " » n'est pas disponible pour le moment.";
+        break;
+    }
+    if (!(int)$it['disponible']) {
+        $commande_bloquee = "« " . $it['nom_plat'] . " » n'est plus disponible pour le moment.";
+        break;
+    }
+}
+
 $erreur_solde = '';
 
 // Confirmer le paiement
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (empty($_POST['csrf_token']) || !fh_verify_csrf($_POST['csrf_token'])) { header('Location: paiement_simule.php?commande_id=' . $commande_id); exit; }
+
+  // Paiement refusé tant que la commande est bloquée (le message s'affiche après la redirection)
+  if ($commande_bloquee !== '') { header('Location: paiement_simule.php?commande_id=' . $commande_id); exit; }
 
   $montant_solde_choisi = (float)($_POST['montant_solde'] ?? 0);
   // Clamp défensif : jamais plus que le solde dispo, ni plus que le total de la commande
@@ -487,7 +503,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
   </div>
 
-  <?php if ($solde_max_utilisable > 0): ?>
+  <?php if ($solde_max_utilisable > 0 && $commande_bloquee === ''): ?>
   <div class="solde-slider-box">
     <div class="solde-slider-header">
       <label for="montant-solde-input">💰 Utiliser mon solde FoodHub</label>
@@ -519,11 +535,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="erreur-paiement"><?= $erreur_solde ?></div>
   <?php endif; ?>
 
+  <?php if ($commande_bloquee !== ''): ?>
+    <div class="erreur-paiement">⚠️ <?= htmlspecialchars($commande_bloquee) ?> Tu peux réessayer plus tard, ou annuler la commande depuis le suivi.</div>
+    <a class="btn" style="color: white;" href="suivi_commande.php?commande_id=<?= (int)$commande_id ?>">📦 Voir ma commande</a><br>
+  <?php else: ?>
   <form method="post" id="form-paiement">
     <?= fh_csrf_field() ?>
     <input type="hidden" name="montant_solde" id="montant-solde-hidden" value="0.00">
     <button class="btn" type="submit">💸 Confirmer le paiement</button>
   </form>
+  <?php endif; ?>
 
   <a href="panier.php">← Retour au panier</a>
 </main>
