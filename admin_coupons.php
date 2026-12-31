@@ -331,16 +331,16 @@ if ($error && $_SERVER['REQUEST_METHOD'] !== 'POST') {
                     <?php endif; ?>
                 </td>
                 <td>
-                    <a class="modifier-coupon" href="admin_coupons.php?modifier=<?= (int)$c['coupon_id'] ?>">Modifier</a>
+                    <a class="btn-icone modifier" href="admin_coupons.php?modifier=<?= (int)$c['coupon_id'] ?>" title="Modifier" aria-label="Modifier">✏️</a>
                     <form method="POST" style="display:inline;">
                         <input type="hidden" name="toggle_coupon" value="<?= (int)$c['coupon_id'] ?>">
                         <?= fh_csrf_field() ?>
-                        <button class="delete" type="submit" style="background:#9e9e9e;"><?= $c['actif'] ? 'Désactiver' : 'Réactiver' ?></button>
+                        <button class="btn-icone <?= $c['actif'] ? 'desactiver' : 'activer' ?>" type="submit" title="<?= $c['actif'] ? 'Désactiver' : 'Réactiver' ?>" aria-label="<?= $c['actif'] ? 'Désactiver' : 'Réactiver' ?>"><?= $c['actif'] ? '⏸️' : '▶️' ?></button>
                     </form>
                     <form method="POST" style="display:inline;" onsubmit="return confirm('Supprimer ce coupon ?');">
                         <input type="hidden" name="delete_coupon" value="<?= $c['coupon_id'] ?>">
                         <?= fh_csrf_field() ?>
-                        <button class="delete" type="submit">Supprimer</button>
+                        <button class="btn-icone supprimer" type="submit" title="Supprimer" aria-label="Supprimer">🗑️</button>
                     </form>
                 </td>
             </tr>
@@ -541,7 +541,7 @@ th {
     color: #333;
 }
 
-tr.inactive-coupon {
+tr.inactive-coupon td:not(:last-child) {
     opacity: 0.5;
 }
 
@@ -595,20 +595,47 @@ a.delete:hover {
     text-decoration: underline;
 }
 
-.modifier-coupon {
-    display: inline-block;
-    padding: 10px 18px;
-    border-radius: 12px;
-    font-size: 13.33px;
-    font-weight: 600;
-    background: #ff9f43;
-    color: #fff;
+/* Largeurs des colonnes : la dernière a la place pour les 3 boutons */
+th:nth-child(1) { width: 12%; }    /* Code */
+th:nth-child(2) { width: 12%; }    /* Type */
+th:nth-child(3) { width: 8%; }     /* Valeur */
+th:nth-child(4) { width: 11%; }    /* Début */
+th:nth-child(5) { width: 11%; }    /* Fin */
+th:nth-child(6) { width: 11.5%; }  /* Utilisations */
+th:nth-child(7) { width: 10.5%; }  /* Restaurant */
+th:nth-child(8) { width: 11%; }    /* Statut */
+th:nth-child(9) { width: 13%; }    /* Action */
+
+td:last-child {
+    padding: 0.5rem;
+    white-space: nowrap;
+    text-align: center;
 }
 
-.modifier-coupon:hover {
-    background: #e8892b;
-    color: #fff;
+/* Petits boutons d'action (mêmes couleurs que admin_users.php) */
+.btn-icone {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    border-radius: 0.6rem;
+    font-size: 0.95rem;
+    line-height: 1;
+    vertical-align: middle;
+    transition: all 0.3s ease;
 }
+
+.btn-icone.modifier { background: rgba(33, 150, 243, 0.22); }
+.btn-icone.modifier:hover { background: rgba(33, 150, 243, 0.42); }
+.btn-icone.desactiver { background: rgba(255, 152, 0, 0.28); }
+.btn-icone.desactiver:hover { background: rgba(255, 152, 0, 0.5); }
+.btn-icone.activer { background: rgba(76, 175, 80, 0.28); }
+.btn-icone.activer:hover { background: rgba(76, 175, 80, 0.5); }
+.btn-icone.supprimer { background: rgba(244, 67, 54, 0.25); }
+.btn-icone.supprimer:hover { background: rgba(244, 67, 54, 0.45); }
 
 .back-link {
     display: inline-block;
