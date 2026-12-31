@@ -22,13 +22,14 @@ if (isset($_POST['annuler_commande'])) {
 
   $conn->beginTransaction();
   try {
-      $stmtSolde = $conn->prepare("SELECT montant_solde_utilise, coupon_id FROM commandes WHERE commande_id = ? AND user_id = ? AND statut NOT IN ('livree','annulee')");
+      // Annulation possible seulement avant le départ en livraison (FOR UPDATE : bloque un paiement ou un changement de statut simultané)
+      $stmtSolde = $conn->prepare("SELECT montant_solde_utilise, coupon_id FROM commandes WHERE commande_id = ? AND user_id = ? AND statut IN ('en_attente','en_preparation') FOR UPDATE");
       $stmtSolde->execute([$cancel_id, $uid]);
       $cmd_annul = $stmtSolde->fetch();
       $montant_a_rembourser = $cmd_annul['montant_solde_utilise'] ?? 0;
       $coupon_a_rendre = $cmd_annul['coupon_id'] ?? null;
 
-      $stmt = $conn->prepare("UPDATE commandes SET statut = 'annulee' WHERE commande_id = ? AND user_id = ? AND statut NOT IN ('livree','annulee')");
+      $stmt = $conn->prepare("UPDATE commandes SET statut = 'annulee' WHERE commande_id = ? AND user_id = ? AND statut IN ('en_attente','en_preparation')");
       $stmt->execute([$cancel_id, $uid]);
 
       if ($stmt->rowCount() > 0 && $montant_a_rembourser > 0) {
@@ -47,6 +48,16 @@ if (isset($_POST['annuler_commande'])) {
   }
 
   header("Location: suivi_commande.php?commande_id=$cancel_id");
+  exit;
+}
+
+// Statuts en JSON, demandés toutes les 10 secondes par la page (suivi en direct)
+if (isset($_GET['ajax_statuts'])) {
+  header('Content-Type: application/json; charset=utf-8');
+  header('Cache-Control: no-store');
+  $stmt = $conn->prepare("SELECT commande_id, statut FROM commandes WHERE user_id = ? AND (? = 0 OR commande_id = ?)");
+  $stmt->execute([$uid, $commande_id, $commande_id]);
+  echo json_encode((object)$stmt->fetchAll(PDO::FETCH_KEY_PAIR));
   exit;
 }
 
@@ -236,6 +247,14 @@ else {
       border-radius: 8px;
       color: #856404;
       font-size: 0.95rem;
+    }
+    /* Commande dont le statut vient de changer (suivi en direct) */
+    .statut-change {
+      animation: statutChange 2.5s ease;
+    }
+    @keyframes statutChange {
+      0%, 60% { box-shadow: 0 0 0 4px rgba(255, 107, 107, 0.55), 0 4px 10px rgba(0,0,0,0.1); }
+      100% { box-shadow: 0 0 0 4px rgba(255, 107, 107, 0), 0 4px 10px rgba(0,0,0,0.1); }
     }
     .btn-cancel{
       margin-top: 1rem;
@@ -449,6 +468,48 @@ else {
   <?php endif; ?>
 
 </main>
+
+<script>
+// Suivi en direct : la page se met à jour toute seule quand le statut d'une commande change
+(function () {
+  let statuts = <?= json_encode((object)array_column($commande_id ? [$cmd] : $commandes, 'statut', 'commande_id'), JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+  const urlStatuts = 'suivi_commande.php?ajax_statuts=1<?= $commande_id ? '&commande_id=' . $commande_id : '' ?>';
+  const enCours = () => Object.values(statuts).some(s => s !== 'livree' && s !== 'annulee');
+  let verificationEnCours = false;
+
+  async function verifierStatuts() {
+    if (document.hidden || verificationEnCours || !enCours()) return;
+    verificationEnCours = true;
+    try {
+      const rep = await fetch(urlStatuts);
+      if (!rep.ok || rep.redirected) return;
+      const nouveaux = await rep.json();
+      if (JSON.stringify(nouveaux) === JSON.stringify(statuts)) return;
+
+      // Un statut a changé : on recharge seulement le contenu de la page
+      const page = await fetch(location.href);
+      if (!page.ok || page.redirected) return;
+      const contenu = new DOMParser().parseFromString(await page.text(), 'text/html').querySelector('main.container');
+      if (!contenu) return;
+      document.querySelector('main.container').innerHTML = contenu.innerHTML;
+
+      Object.keys(nouveaux).forEach(id => {
+        if (nouveaux[id] !== statuts[id]) {
+          document.querySelector(`.order-container[data-commande-id="${id}"]`)?.classList.add('statut-change');
+        }
+      });
+      statuts = nouveaux;
+    } catch (e) {
+      // Erreur réseau : on réessaiera au prochain passage
+    } finally {
+      verificationEnCours = false;
+    }
+  }
+
+  setInterval(verifierStatuts, 10000);
+  document.addEventListener('visibilitychange', verifierStatuts);
+})();
+</script>
 
 <script src="assets/three.min.js"></script>
 <script src="assets/vanta.waves.min.js"></script>
